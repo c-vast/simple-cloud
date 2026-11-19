@@ -22,11 +22,13 @@ public class Result<T> {
     private Integer code;
     private String message;
     private T data;
+    private Long timestamp;
 
     public Result(ResultCode resultCode) {
         this.code = resultCode.getCode();
         this.message = resultCode.getMessage();
         this.success = code == 0;
+        this.timestamp=System.currentTimeMillis();
     }
 
     public Result(ResultCode resultCode,T data) {
@@ -34,23 +36,27 @@ public class Result<T> {
         this.message = resultCode.getMessage();
         this.success = code == 0;
         this.data = data;
+        this.timestamp=System.currentTimeMillis();
     }
 
     public Result(Integer code) {
         this.code = code;
         this.message = "success";
         this.success = code == 0;
+        this.timestamp=System.currentTimeMillis();
     }
 
     public Result(Integer code, String message) {
         this.success = code == 0;
         this.code = code;
         this.message = message;
+        this.timestamp=System.currentTimeMillis();
     }
     public Result(Integer code, String message,T data) {
         this.success = code == 0;
         this.code = code;
         this.message = message;
         this.data = data;
+        this.timestamp=System.currentTimeMillis();
     }
 }

@@ -21,6 +21,7 @@ public enum ResultCode {
     PARAM_NOT_COMPLETE(1004, "参数缺失"),
     PARAM_VALIDATION_ERROR(1005,"参数未通过校验"),
     PARAM_ERROR(1006,"参数不正确"),
+    DUPLICATE_KEY_ERROR(1007,"参数重复"),
     USER_NOT_LOG_IN(2001, "用户未登录"),
     USER_LOGIN_ERROR(2002, "账号不存在或密码错误"),
     USER_TOKEN_EXPIRED(2003,"用户令牌不存在或令牌过期"),
