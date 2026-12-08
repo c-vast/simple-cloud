@@ -6,6 +6,7 @@ import com.vast.common.web.exception.GlobalException;
 import com.vast.common.web.result.Result;
 import com.vast.common.web.result.ResultWapper;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.BindException;
@@ -62,7 +63,7 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public Result<?> handlerException(Exception e, HttpServletRequest request) {
         log.error("发生异常：{}",e.getMessage(), e);
-        return ResultWapper.failure(ResultCode.SYSTEM_ERROR);
+        return ResultWapper.failure(ResultCode.SYSTEM_ERROR, (Object) MDC.get("traceId"));
     }
 
     @ExceptionHandler(ValidationException.class)
