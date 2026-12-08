@@ -76,9 +76,10 @@ public class UserServiceImpl implements UserService {
             userDO = (UserDO) redisOperator.hashGet("user:username", username);
         }else {
             userDO = userMapper.selectOne(new QueryWrapper<UserDO>().eq("username", username));
-
-            redisOperator.hashSet("user:username",userDO.getUsername(), userDO);
-            redisOperator.hashSet("user:id", String.valueOf(userDO.getId()), userDO);
+            if (userDO != null) {
+                redisOperator.hashSet("user:username", userDO.getUsername(), userDO);
+                redisOperator.hashSet("user:id", String.valueOf(userDO.getId()), userDO);
+            }
         }
         if (userDO == null) {
            throw new BusinessException("未找到用户");
