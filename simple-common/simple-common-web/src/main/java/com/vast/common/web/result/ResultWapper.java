@@ -25,18 +25,18 @@ public class ResultWapper {
         return new Result<>(ResultCode.SUCCESS.getCode(),msg, data);
     }
 
-    public static Result<?> failure(ResultCode resultCode) {
+    public static <T> Result<T> failure(ResultCode resultCode) {
         return new Result<>(resultCode);
     }
 
-    public static Result<?> failure(Integer code, String message) {
+    public static <T> Result<T> failure(Integer code, String message) {
         return new Result<>(code, message);
     }
 
     public static <T> Result<T> failure(ResultCode resultCode, T data) {
         return new Result<>(resultCode, data);
     }
-    public static Result<?> failure(ResultCode resultCode, String message) {
+    public static <T> Result<T> failure(ResultCode resultCode, String message) {
         return new Result<>(resultCode.getCode(),message);
     }
 }

@@ -28,7 +28,7 @@ public class UserController {
 
     @Operation(summary = "注册")
     @PostMapping("/register")
-    public Result<?> register(@RequestBody @Validated(InsertValid.class) UserVO userVO) {
+    public Result<Void> register(@RequestBody @Validated(InsertValid.class) UserVO userVO) {
         userService.register(userVO);
         return ResultWapper.success(I18nUtils.msg("registered.successfully"));
     }

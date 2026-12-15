@@ -25,6 +25,7 @@ public enum ResultCode {
     USER_NOT_LOG_IN(2001, "用户未登录"),
     USER_LOGIN_ERROR(2002, "账号不存在或密码错误"),
     USER_TOKEN_EXPIRED(2003,"用户令牌不存在或令牌过期"),
+    REMOTE_CALL_FAILED(3001, "远程调用失败"),
     SYSTEM_ERROR(10000, "系统异常，请稍后重试");
 
     private final Integer code;
