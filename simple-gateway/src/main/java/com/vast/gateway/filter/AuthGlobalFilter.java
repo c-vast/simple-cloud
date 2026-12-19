@@ -1,6 +1,9 @@
 package com.vast.gateway.filter;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vast.common.component.JwtComponent;
+import com.vast.gateway.result.Result;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
 import lombok.extern.slf4j.Slf4j;
@@ -30,9 +33,11 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
     private static final String HEADER_USER_ID = "X-User-Id";
     private static final String HEADER_USERNAME = "X-Username";
     private static final String CLAIM_USER_ID = "userId";
-    private static final int CODE_UNAUTHORIZED = 401;
+    private static final int CODE_USER_NOT_LOG_IN = 2001;
+    private static final int CODE_USER_TOKEN_EXPIRED = 2003;
 
     private final JwtComponent jwtComponent;
+    private final ObjectMapper objectMapper;
     private final AntPathMatcher pathMatcher = new AntPathMatcher();
 
     private static final List<String> WHITE_LIST = Arrays.asList(
@@ -44,8 +49,9 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
             "/api/systems/v3/api-docs"
     );
 
-    public AuthGlobalFilter(JwtComponent jwtComponent) {
+    public AuthGlobalFilter(JwtComponent jwtComponent, ObjectMapper objectMapper) {
         this.jwtComponent = jwtComponent;
+        this.objectMapper = objectMapper;
     }
 
     @Override
@@ -61,7 +67,7 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
         // 获取 Token
         String authorization = request.getHeaders().getFirst(HEADER_AUTHORIZATION);
         if (authorization == null || !authorization.startsWith(BEARER_PREFIX)) {
-            return unauthorized(exchange, "未登录或 Token 无效");
+            return unauthorized(exchange, HttpStatus.UNAUTHORIZED, CODE_USER_NOT_LOG_IN, "未登录或 Token 无效");
         }
 
         String token = authorization.substring(BEARER_PREFIX.length());
@@ -79,10 +85,10 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
 
             return chain.filter(exchange.mutate().request(mutatedRequest).build());
         } catch (ExpiredJwtException e) {
-            return unauthorized(exchange, "Token 已过期");
+            return unauthorized(exchange, HttpStatus.UNAUTHORIZED, CODE_USER_TOKEN_EXPIRED, "Token 已过期");
         } catch (Exception e) {
             log.warn("Token 校验失败", e);
-            return unauthorized(exchange, "Token 校验失败");
+            return unauthorized(exchange, HttpStatus.UNAUTHORIZED, CODE_USER_NOT_LOG_IN, "Token 校验失败");
         }
     }
 
@@ -91,14 +97,21 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
         return 0;
     }
 
-    private Mono<Void> unauthorized(ServerWebExchange exchange, String msg) {
+    private Mono<Void> unauthorized(ServerWebExchange exchange, HttpStatus status, int code, String msg) {
         log.error("鉴权失败: {}", msg);
+        Result<Void> result = Result.failure(code, msg);
+        byte[] body;
+        try {
+            body = objectMapper.writeValueAsBytes(result);
+        } catch (JsonProcessingException e) {
+            log.error("序列化鉴权失败响应异常", e);
+            body = "{}".getBytes(StandardCharsets.UTF_8);
+        }
+
         ServerHttpResponse response = exchange.getResponse();
-        response.setStatusCode(HttpStatus.UNAUTHORIZED);
+        response.setStatusCode(status);
         response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
-        String body = "{\"success\":false,\"code\":" + CODE_UNAUTHORIZED + ",\"message\":\"" + msg + "\"}";
-        DataBuffer buffer = response.bufferFactory()
-                .wrap(body.getBytes(StandardCharsets.UTF_8));
+        DataBuffer buffer = response.bufferFactory().wrap(body);
         return response.writeWith(Mono.just(buffer));
     }
 }
