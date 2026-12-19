@@ -18,13 +18,19 @@ import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
 @Slf4j
 @Component
 public class AuthGlobalFilter implements GlobalFilter, Ordered {
+
+    private static final String HEADER_AUTHORIZATION = "Authorization";
+    private static final String BEARER_PREFIX = "Bearer ";
+    private static final String HEADER_USER_ID = "X-User-Id";
+    private static final String HEADER_USERNAME = "X-Username";
+    private static final String CLAIM_USER_ID = "userId";
+    private static final int CODE_UNAUTHORIZED = 401;
 
     private final JwtComponent jwtComponent;
     private final AntPathMatcher pathMatcher = new AntPathMatcher();
@@ -41,6 +47,7 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
     public AuthGlobalFilter(JwtComponent jwtComponent) {
         this.jwtComponent = jwtComponent;
     }
+
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         ServerHttpRequest request = exchange.getRequest();
@@ -52,28 +59,29 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
         }
 
         // 获取 Token
-        String authorization = request.getHeaders().getFirst("Authorization");
-        if (authorization == null || !authorization.startsWith("Bearer ")) {
+        String authorization = request.getHeaders().getFirst(HEADER_AUTHORIZATION);
+        if (authorization == null || !authorization.startsWith(BEARER_PREFIX)) {
             return unauthorized(exchange, "未登录或 Token 无效");
         }
 
-        String token = authorization.substring(7);
+        String token = authorization.substring(BEARER_PREFIX.length());
 
         try {
             Claims claims = jwtComponent.parseAccessToken(token);
 
-            Long userId = claims.get("userId", Long.class);
+            Long userId = claims.get(CLAIM_USER_ID, Long.class);
             String username = claims.getSubject();
 
             ServerHttpRequest mutatedRequest = request.mutate()
-                    .header("X-User-Id", String.valueOf(userId))
-                    .header("X-Username", username)
+                    .header(HEADER_USER_ID, String.valueOf(userId))
+                    .header(HEADER_USERNAME, username)
                     .build();
 
             return chain.filter(exchange.mutate().request(mutatedRequest).build());
         } catch (ExpiredJwtException e) {
             return unauthorized(exchange, "Token 已过期");
         } catch (Exception e) {
+            log.warn("Token 校验失败", e);
             return unauthorized(exchange, "Token 校验失败");
         }
     }
@@ -84,11 +92,11 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
     }
 
     private Mono<Void> unauthorized(ServerWebExchange exchange, String msg) {
-        log.error(msg);
+        log.error("鉴权失败: {}", msg);
         ServerHttpResponse response = exchange.getResponse();
         response.setStatusCode(HttpStatus.UNAUTHORIZED);
         response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
-        String body = "{\"success\":false,\"code\":401,\"message\":\"" + msg + "\"}";
+        String body = "{\"success\":false,\"code\":" + CODE_UNAUTHORIZED + ",\"message\":\"" + msg + "\"}";
         DataBuffer buffer = response.bufferFactory()
                 .wrap(body.getBytes(StandardCharsets.UTF_8));
         return response.writeWith(Mono.just(buffer));

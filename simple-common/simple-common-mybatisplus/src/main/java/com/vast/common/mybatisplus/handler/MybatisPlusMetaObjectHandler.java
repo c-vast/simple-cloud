@@ -9,9 +9,9 @@ import java.util.Date;
 @Component
 public class MybatisPlusMetaObjectHandler implements MetaObjectHandler {
 
-    private final String CREATE_TIME = "createTime";
-    private final String UPDATE_TIME = "updateTime";
-    private final String DELETED = "deleted";
+    private static final String CREATE_TIME = "createTime";
+    private static final String UPDATE_TIME = "updateTime";
+    private static final String DELETED = "deleted";
 
     @Override
     public void insertFill(MetaObject metaObject) {

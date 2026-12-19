@@ -1,7 +1,7 @@
 package com.vast.system.controller;
 
 import com.vast.common.web.result.Result;
-import com.vast.common.web.result.ResultWapper;
+import com.vast.common.web.result.ResultWrapper;
 import com.vast.system.service.SysDictService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -22,6 +22,6 @@ public class SysDictController {
     @Operation(summary = "翻译")
     @PostMapping("/translate")
     public Result<String> translate(@RequestParam String dictType,@RequestParam String code) {
-        return ResultWapper.success("翻译成功",sysDictService.translate(dictType, code));
+        return ResultWrapper.success("翻译成功",sysDictService.translate(dictType, code));
     }
 }

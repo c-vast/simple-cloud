@@ -9,18 +9,18 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 /**
  * Copyright (C), 2020-2026, c-vast工作室
  *
- * @FileName: UserApplcation
+ * @FileName: UserApplication
  * @Author: hechenghao1998@foxmail.com
  * @Date: 2026/9/26 16:42
- * @Description:
+ * @Description: 用户服务启动类
  * @since 1.0.0
  */
 @SpringBootApplication
 @ComponentScan(value = "com.vast")
 @MapperScan("com.vast.user.mapper")
 @EnableTransactionManagement
-public class UserApplcation {
+public class UserApplication {
     public static void main(String[] args) {
-        SpringApplication.run(UserApplcation.class, args);
+        SpringApplication.run(UserApplication.class, args);
     }
 }

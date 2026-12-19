@@ -10,7 +10,9 @@ public enum SensitiveType {
     /** 邮箱：a***@example.com */
     EMAIL(email -> {
         int atIndex = email.indexOf("@");
-        if (atIndex <= 1) return email;
+        if (atIndex <= 1) {
+            return email;
+        }
         return email.charAt(0) + "***" + email.substring(atIndex);
     }),
     /** 银行卡：6222************1234 */

@@ -13,6 +13,12 @@ import java.util.Date;
 
 @Component
 public class JwtComponent {
+
+    private static final String CLAIM_USER_ID = "userId";
+    private static final String CLAIM_TYPE = "type";
+    private static final String TYPE_ACCESS = "access";
+    private static final String TYPE_REFRESH = "refresh";
+
     private final SecretKey secretKey;
     private final long accessTokenExpirationMs;
     private final long refreshTokenExpirationMs;
@@ -28,8 +34,8 @@ public class JwtComponent {
     public String createAccessToken(Long userId, String username) {
         return Jwts.builder()
                 .setSubject(username)
-                .claim("userId", userId)
-                .claim("type", "access")
+                .claim(CLAIM_USER_ID, userId)
+                .claim(CLAIM_TYPE, TYPE_ACCESS)
                 .setIssuedAt(new Date())
                 .setExpiration(new Date(System.currentTimeMillis() + accessTokenExpirationMs))
                 .signWith(secretKey, SignatureAlgorithm.HS256)
@@ -39,8 +45,8 @@ public class JwtComponent {
     public String createRefreshToken(Long userId, String username) {
         return Jwts.builder()
                 .setSubject(username)
-                .claim("userId", userId)
-                .claim("type", "refresh")
+                .claim(CLAIM_USER_ID, userId)
+                .claim(CLAIM_TYPE, TYPE_REFRESH)
                 .setIssuedAt(new Date())
                 .setExpiration(new Date(System.currentTimeMillis() + refreshTokenExpirationMs))
                 .signWith(secretKey, SignatureAlgorithm.HS256)
@@ -49,7 +55,7 @@ public class JwtComponent {
 
     public Claims parseAccessToken(String token) {
         Claims claims = parseToken(token);
-        if (!"access".equals(claims.get("type"))) {
+        if (!TYPE_ACCESS.equals(claims.get(CLAIM_TYPE))) {
             throw new IllegalArgumentException("不是有效的 Access Token");
         }
         return claims;
@@ -57,7 +63,7 @@ public class JwtComponent {
 
     public Claims parseRefreshToken(String token) {
         Claims claims = parseToken(token);
-        if (!"refresh".equals(claims.get("type"))) {
+        if (!TYPE_REFRESH.equals(claims.get(CLAIM_TYPE))) {
             throw new IllegalArgumentException("不是有效的 Refresh Token");
         }
         return claims;

@@ -1,7 +1,7 @@
 package com.vast.common.web.handler;
 
 import com.vast.common.web.result.Result;
-import com.vast.common.web.result.ResultWapper;
+import com.vast.common.web.result.ResultWrapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.MediaType;
@@ -18,7 +18,7 @@ import java.util.TreeMap;
  * Copyright (C), 2020-2021, c-vast
  *
  * @version 1.0.0
- * @className: ResponseResultHander
+ * @className: ResponseResultHandler
  * @author: hechenghao1998@foxmail.com
  * @createDate: 2021/7/18 0:29
  * @description: 响应结果处理
@@ -34,14 +34,16 @@ public class ResponseResultHandler implements ResponseBodyAdvice<Object> {
     }
 
     @Override
-    public Object beforeBodyWrite(Object o, MethodParameter methodParameter, MediaType mediaType, Class<? extends HttpMessageConverter<?>> aClass, ServerHttpRequest serverHttpRequest, ServerHttpResponse serverHttpResponse) {
+    public Object beforeBodyWrite(Object o, MethodParameter methodParameter, MediaType mediaType,
+                                  Class<? extends HttpMessageConverter<?>> aClass, ServerHttpRequest serverHttpRequest,
+                                  ServerHttpResponse serverHttpResponse) {
         try {
-            if (o instanceof Result || o instanceof String|| o instanceof byte[]||o instanceof TreeMap) {
+            if (o instanceof Result || o instanceof String || o instanceof byte[] || o instanceof TreeMap) {
                 return o;
             }
-            return ResultWapper.success(o);
-        }catch (Exception e){
-            log.error("响应结果处理异常", e.getMessage(), e);
+            return ResultWrapper.success(o);
+        } catch (Exception e) {
+            log.error("响应结果处理异常: {}", e.getMessage(), e);
             return o;
         }
     }

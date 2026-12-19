@@ -10,29 +10,34 @@ import java.util.Map;
  * @className: BaseContextHandler
  * @author: hechenghao1998@foxmail.com
  * @createDate: 2021/7/18 15:50
- * @description:
+ * @description: 上下文信息持有者
  */
-public class BaseContextHandler {
-    protected static ThreadLocal<Map<String, Object>> threadLocal = new ThreadLocal<>();
+public final class BaseContextHandler {
+
+    private static final ThreadLocal<Map<String, Object>> THREAD_LOCAL = new ThreadLocal<>();
+
+    private BaseContextHandler() {
+    }
+
     public static void set(String key, Object value) {
-        Map<String, Object> map = threadLocal.get();
+        Map<String, Object> map = THREAD_LOCAL.get();
         if (map == null) {
             map = new HashMap<>();
-            threadLocal.set(map);
+            THREAD_LOCAL.set(map);
         }
         map.put(key, value);
     }
 
     public static Object get(String key) {
-        Map<String, Object> map = threadLocal.get();
+        Map<String, Object> map = THREAD_LOCAL.get();
         if (map == null) {
             map = new HashMap<>();
-            threadLocal.set(map);
+            THREAD_LOCAL.set(map);
         }
         return map.get(key);
     }
 
     public static void remove() {
-        threadLocal.remove();
+        THREAD_LOCAL.remove();
     }
 }

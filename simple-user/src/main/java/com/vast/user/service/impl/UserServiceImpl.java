@@ -23,6 +23,11 @@ import org.springframework.transaction.annotation.Transactional;
 @CacheConfig(cacheNames = "user")
 public class UserServiceImpl implements UserService {
 
+    private static final String CACHE_KEY_USERNAME = "user:username";
+    private static final String CACHE_KEY_USER_ID = "user:id";
+    private static final int ENABLE_NORMAL = 1;
+    private static final int INSERT_SUCCESS = 1;
+
     @Autowired
     private UserMapper userMapper;
 
@@ -32,16 +37,9 @@ public class UserServiceImpl implements UserService {
     @Transactional
     @Override
     public void register(UserVO userVO) {
-        if (userVO == null) throw new IllegalArgumentException("userVO is null");
-
-//        long count = userMapper.selectCount(new QueryWrapper<UserDO>().eq("username", userVO.getUsername()));
-//        if (count > 0) throw new BusinessException("用户名已存在");
-//
-//        long mobileCount = userMapper.selectCount(new QueryWrapper<UserDO>().eq("mobile", userVO.getMobile()));
-//        if (mobileCount > 0) throw new BusinessException("手机号已存在");
-//
-//        long emailCount = userMapper.selectCount(new QueryWrapper<UserDO>().eq("email", userVO.getEmail()));
-//        if (emailCount > 0) throw new BusinessException("邮箱已存在");
+        if (userVO == null) {
+            throw new IllegalArgumentException("userVO is null");
+        }
 
         // 1. 构建包含 OR 条件的查询包装器
         QueryWrapper<UserDO> queryWrapper = new QueryWrapper<>();
@@ -53,36 +51,41 @@ public class UserServiceImpl implements UserService {
 
         // 2. 执行一次查询，获取匹配的记录总数
         long count = userMapper.selectCount(queryWrapper);
-        if (count > 0) throw new BusinessException("用户名、手机号或邮箱已存在");
-
+        if (count > 0) {
+            throw new BusinessException("用户名、手机号或邮箱已存在");
+        }
 
         UserDO userDO = new UserDO();
         BeanUtils.copyProperties(userVO, userDO);
-        userDO.setEnable(1);
+        userDO.setEnable(ENABLE_NORMAL);
         int insert = userMapper.insert(userDO);
-        if (insert != 1) throw new BusinessException("插入失败");
+        if (insert != INSERT_SUCCESS) {
+            throw new BusinessException("插入失败");
+        }
 
-        redisOperator.hashSet("user:username",userDO.getUsername(), userDO);
-        redisOperator.hashSet("user:id", String.valueOf(userDO.getId()), userDO);
+        redisOperator.hashSet(CACHE_KEY_USERNAME, userDO.getUsername(), userDO);
+        redisOperator.hashSet(CACHE_KEY_USER_ID, String.valueOf(userDO.getId()), userDO);
 
         //TODO 发送注册邮件
     }
 
     @Override
     public UserDTO getUserByUsername(String username) {
-        if (username == null) throw new IllegalArgumentException("username is null");
+        if (username == null) {
+            throw new IllegalArgumentException("username is null");
+        }
         UserDO userDO;
-        if (redisOperator.hashExists("user:username", username)) {
-            userDO = (UserDO) redisOperator.hashGet("user:username", username);
-        }else {
+        if (redisOperator.hashExists(CACHE_KEY_USERNAME, username)) {
+            userDO = (UserDO) redisOperator.hashGet(CACHE_KEY_USERNAME, username);
+        } else {
             userDO = userMapper.selectOne(new QueryWrapper<UserDO>().eq("username", username));
             if (userDO != null) {
-                redisOperator.hashSet("user:username", userDO.getUsername(), userDO);
-                redisOperator.hashSet("user:id", String.valueOf(userDO.getId()), userDO);
+                redisOperator.hashSet(CACHE_KEY_USERNAME, userDO.getUsername(), userDO);
+                redisOperator.hashSet(CACHE_KEY_USER_ID, String.valueOf(userDO.getId()), userDO);
             }
         }
         if (userDO == null) {
-           throw new BusinessException("未找到用户");
+            throw new BusinessException("未找到用户");
         }
         UserDTO userDTO = new UserDTO();
         BeanUtils.copyProperties(userDO, userDTO);

@@ -42,6 +42,6 @@ public class RequestLogAspect {
 
     @AfterReturning(pointcut = "log()", returning = "object")
     public void doAfterReturning(Object object) {
-        log.info("response={}", object.toString());
+        log.info("response={}", object);
     }
 }

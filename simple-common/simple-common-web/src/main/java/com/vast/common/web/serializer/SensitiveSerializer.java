@@ -28,6 +28,10 @@ public class SensitiveSerializer extends JsonSerializer<String> implements Conte
             return;
         }
         // 执行脱敏
+        if (sensitiveType == null) {
+            gen.writeString(value);
+            return;
+        }
         gen.writeString(sensitiveType.mask(value));
     }
 

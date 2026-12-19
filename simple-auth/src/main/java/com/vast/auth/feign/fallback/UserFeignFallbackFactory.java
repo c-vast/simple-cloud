@@ -2,7 +2,7 @@ package com.vast.auth.feign.fallback;
 
 import com.vast.auth.feign.UserFeignClient;
 import com.vast.common.web.enums.ResultCode;
-import com.vast.common.web.result.ResultWapper;
+import com.vast.common.web.result.ResultWrapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cloud.openfeign.FallbackFactory;
 import org.springframework.stereotype.Component;
@@ -18,7 +18,7 @@ public class UserFeignFallbackFactory implements FallbackFactory<UserFeignClient
     public UserFeignClient create(Throwable cause) {
         return username -> {
             log.error("调用用户服务失败(降级), username={}", username, cause);
-            return ResultWapper.failure(ResultCode.REMOTE_CALL_FAILED, "认证服务暂不可用，请稍后重试");
+            return ResultWrapper.failure(ResultCode.REMOTE_CALL_FAILED, "认证服务暂不可用，请稍后重试");
         };
     }
 }

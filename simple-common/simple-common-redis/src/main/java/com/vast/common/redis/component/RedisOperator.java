@@ -16,62 +16,62 @@ import java.util.concurrent.TimeUnit;
 @Component
 public class RedisOperator {
 
-	@Autowired
-	private RedisTemplate redisTemplate;
+    @Autowired
+    private RedisTemplate redisTemplate;
 
-	public RedisTemplate getRedisTemplate() {
-		return redisTemplate;
-	}
+    public RedisTemplate getRedisTemplate() {
+        return redisTemplate;
+    }
 
+    public Set<String> keys(String pattern) {
+        return redisTemplate.keys(pattern);
+    }
 
-	public Set<String> keys(String pattern) {
-		return redisTemplate.keys(pattern);
-	}
+    public void del(String key) {
+        redisTemplate.delete(key);
+    }
 
-	public void del(String key) {
-		redisTemplate.delete(key);
-	}
+    public void set(String key, String value) {
+        redisTemplate.opsForValue().set(key, value);
+    }
 
-	public void set(String key, String value) {
-		redisTemplate.opsForValue().set(key, value);
-	}
+    public void set(String key, String value, long timeout) {
+        redisTemplate.opsForValue().set(key, value, timeout, TimeUnit.SECONDS);
+    }
 
-	public void set(String key, String value, long timeout) {
-		redisTemplate.opsForValue().set(key, value, timeout, TimeUnit.SECONDS);
-	}
-
-	public String get(String key) {
-		return (String)redisTemplate.opsForValue().get(key);
-	}
+    public String get(String key) {
+        return (String) redisTemplate.opsForValue().get(key);
+    }
 
     public boolean exists(String key) {
         return redisTemplate.hasKey(key);
     }
 
-	public void hashSet(String key, String field, Object value) {
-		redisTemplate.opsForHash().put(key, field, value);
-	}
+    public void hashSet(String key, String field, Object value) {
+        redisTemplate.opsForHash().put(key, field, value);
+    }
 
-	public void hashSetAll(String key, Map<Object, Object> value) {
-		redisTemplate.opsForHash().putAll(key, value);
-	}
+    public void hashSetAll(String key, Map<Object, Object> value) {
+        redisTemplate.opsForHash().putAll(key, value);
+    }
 
-	public boolean hashExists(String key, String field){
-		return redisTemplate.opsForHash().hasKey(key, field);
-	}
-	public Object hashGet(String key, String field) {
-		return redisTemplate.opsForHash().get(key, field);
-	}
+    public boolean hashExists(String key, String field) {
+        return redisTemplate.opsForHash().hasKey(key, field);
+    }
 
-	public void hashDel(String key, Object... fields) {
-		redisTemplate.opsForHash().delete(key, fields);
-	}
+    public Object hashGet(String key, String field) {
+        return redisTemplate.opsForHash().get(key, field);
+    }
 
-	public Map<Object, Object> hashGetAll(String key) {
-		return redisTemplate.opsForHash().entries(key);
-	}
+    public void hashDel(String key, Object... fields) {
+        redisTemplate.opsForHash().delete(key, fields);
+    }
 
-	public List<String> getValues(Collection<String> keys){
-		return redisTemplate.opsForValue().multiGet(keys);
-	}
+    public Map<Object, Object> hashGetAll(String key) {
+        return redisTemplate.opsForHash().entries(key);
+    }
+
+    public List<String> getValues(Collection<String> keys) {
+        return redisTemplate.opsForValue().multiGet(keys);
+    }
 }
