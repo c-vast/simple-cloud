@@ -5,7 +5,6 @@ import lombok.Data;
 
 @Data
 public class UserDTO extends BaseDTO<Long> {
-    private Long id;
     private String username;
     private String password;
     private String nickname;
