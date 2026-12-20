@@ -29,6 +29,7 @@
         <mysql-connector-java.version>8.0.11</mysql-connector-java.version>
         <mybatis-plus-boot-starter.version>3.5.7</mybatis-plus-boot-starter.version>
         <knife4j.version>4.4.0</knife4j.version>
+        <easyexcel.version>3.3.4</easyexcel.version>
     </properties>
 
 <!--    <parent>-->
@@ -95,6 +96,13 @@
                 <groupId>com.github.xiaoymin</groupId>
                 <artifactId>knife4j-gateway-spring-boot-starter</artifactId>
                 <version>${knife4j.version}</version>
+            </dependency>
+
+            <!-- EasyExcel -->
+            <dependency>
+                <groupId>com.alibaba</groupId>
+                <artifactId>easyexcel</artifactId>
+                <version>${easyexcel.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

@@ -9,6 +9,7 @@ import com.vast.user.dto.UserDTO;
 import com.vast.user.entity.UserDO;
 import com.vast.user.mapper.UserMapper;
 import com.vast.user.service.UserService;
+import com.vast.user.vo.UserExcel;
 import com.vast.user.vo.UserVO;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,15 +19,20 @@ import org.springframework.cache.annotation.CachePut;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Service
-@CacheConfig(cacheNames = "user")
+//@CacheConfig(cacheNames = "user")
 public class UserServiceImpl implements UserService {
 
     private static final String CACHE_KEY_USERNAME = "user:username";
     private static final String CACHE_KEY_USER_ID = "user:id";
     private static final int ENABLE_NORMAL = 1;
     private static final int INSERT_SUCCESS = 1;
+    private static final String DEFAULT_IMPORT_PASSWORD = "123456";
 
     @Autowired
     private UserMapper userMapper;
@@ -101,19 +107,68 @@ public class UserServiceImpl implements UserService {
         return userMapper.selectPage(pages, wrapper);
     }
 
-    @Cacheable(key = "#id", unless = "#result == null")
-    public UserDO getUserById(Long id) {
-        return userMapper.selectById(id);
-    }
-
-    @CachePut(key = "#user.id")
-    public UserDO updateUser(UserDO user) {
-        userMapper.updateById(user);
-        return user;
-    }
+//    @Cacheable(key = "#id", unless = "#result == null")
+//    public UserDO getUserById(Long id) {
+//        return userMapper.selectById(id);
+//    }
+//
+//    @CachePut(key = "#user.id")
+//    public UserDO updateUser(UserDO user) {
+//        userMapper.updateById(user);
+//        return user;
+//    }
 
     @CacheEvict(key = "#id")
     public void deleteUser(Long id) {
         userMapper.deleteById(id);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public void importOne(UserExcel userExcel) {
+        if (userExcel == null || !StringUtils.hasText(userExcel.getUsername())) {
+            throw new BusinessException("用户名不能为空");
+        }
+
+        long count = userMapper.selectCount(new QueryWrapper<UserDO>()
+                .eq("username", userExcel.getUsername())
+                .or()
+                .eq("mobile", userExcel.getMobile())
+                .or()
+                .eq("email", userExcel.getEmail()));
+        if (count > 0) {
+            throw new BusinessException("用户名、手机号或邮箱已存在");
+        }
+
+        UserDO userDO = new UserDO();
+        userDO.setUsername(userExcel.getUsername());
+        userDO.setNickname(userExcel.getNickname());
+        userDO.setEmail(userExcel.getEmail());
+        userDO.setMobile(userExcel.getMobile());
+        userDO.setEnable(userExcel.getEnable() == null ? ENABLE_NORMAL : userExcel.getEnable());
+        userDO.setPassword(StringUtils.hasText(userExcel.getPassword())
+                ? userExcel.getPassword() : DEFAULT_IMPORT_PASSWORD);
+
+        int insert = userMapper.insert(userDO);
+        if (insert != INSERT_SUCCESS) {
+            throw new BusinessException("插入失败");
+        }
+
+        redisOperator.hashSet(CACHE_KEY_USERNAME, userDO.getUsername(), userDO);
+        redisOperator.hashSet(CACHE_KEY_USER_ID, String.valueOf(userDO.getId()), userDO);
+    }
+
+    @Override
+    public List<UserExcel> exportUsers() {
+        List<UserDO> userDOList = userMapper.selectList(null);
+        List<UserExcel> result = new ArrayList<>(userDOList.size());
+        for (UserDO userDO : userDOList) {
+            UserExcel userExcel = new UserExcel();
+            BeanUtils.copyProperties(userDO, userExcel);
+            // 密码属于敏感信息，不导出
+            userExcel.setPassword(null);
+            result.add(userExcel);
+        }
+        return result;
     }
 }
