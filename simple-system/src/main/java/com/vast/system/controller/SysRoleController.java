@@ -1,0 +1,105 @@
+package com.vast.system.controller;
+
+import com.vast.common.annotation.valid.InsertValid;
+import com.vast.common.annotation.valid.UpdateValid;
+import com.vast.common.web.result.Result;
+import com.vast.common.web.result.ResultWrapper;
+import com.vast.system.dto.SysRoleDTO;
+import com.vast.system.dto.UserDTO;
+import com.vast.system.service.SysRoleService;
+import com.vast.system.vo.RoleAssignVO;
+import com.vast.system.vo.SysRoleVO;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@Tag(name = "角色管理")
+@RestController
+@RequestMapping("/sysRole")
+public class SysRoleController {
+
+    @Autowired
+    private SysRoleService roleService;
+
+    @Operation(summary = "新增角色")
+    @PostMapping("/save")
+    public Result<Void> save(@RequestBody @Validated(InsertValid.class) SysRoleVO roleVO) {
+        roleService.save(roleVO);
+        return ResultWrapper.success();
+    }
+
+    @Operation(summary = "更新角色")
+    @PostMapping("/update")
+    public Result<Void> update(@RequestBody @Validated(UpdateValid.class) SysRoleVO roleVO) {
+        roleService.update(roleVO);
+        return ResultWrapper.success();
+    }
+
+    @Operation(summary = "删除角色")
+    @DeleteMapping("/remove")
+    public Result<Void> remove(@RequestParam Long id) {
+        roleService.remove(id);
+        return ResultWrapper.success();
+    }
+
+    @Operation(summary = "查询角色")
+    @GetMapping("/getById")
+    public SysRoleDTO getById(@RequestParam Long id) {
+        return roleService.getById(id);
+    }
+
+    @Operation(summary = "查询全部角色")
+    @GetMapping("/listAll")
+    public List<SysRoleDTO> listAll() {
+        return roleService.listAll();
+    }
+
+    @Operation(summary = "查询用户已分配的角色")
+    @GetMapping("/listRolesByUserId")
+    public List<SysRoleDTO> listRolesByUserId(@RequestParam Long userId) {
+        return roleService.listRolesByUserId(userId);
+    }
+
+    @Operation(summary = "查询角色已分配的用户")
+    @GetMapping("/listUsersByRoleId")
+    public List<UserDTO> listUsersByRoleId(@RequestParam Long roleId) {
+        return roleService.listUsersByRoleId(roleId);
+    }
+
+    @Operation(summary = "给用户分配角色")
+    @PostMapping("/assignUsers")
+    public Result<Void> assignUsers(@RequestBody RoleAssignVO assignVO) {
+        roleService.assignUsers(assignVO);
+        return ResultWrapper.success();
+    }
+
+    @Operation(summary = "给角色分配菜单/按钮")
+    @PostMapping("/assignMenus")
+    public Result<Void> assignMenus(@RequestBody RoleAssignVO assignVO) {
+        roleService.assignMenus(assignVO);
+        return ResultWrapper.success();
+    }
+
+    @Operation(summary = "查询角色已分配的菜单ID")
+    @GetMapping("/listMenuIdsByRoleId")
+    public List<Long> listMenuIdsByRoleId(@RequestParam Long roleId) {
+        return roleService.listMenuIdsByRoleId(roleId);
+    }
+
+    @Operation(summary = "给角色分配数据权限部门")
+    @PostMapping("/assignDepts")
+    public Result<Void> assignDepts(@RequestBody RoleAssignVO assignVO) {
+        roleService.assignDepts(assignVO);
+        return ResultWrapper.success();
+    }
+
+    @Operation(summary = "查询角色已分配的部门ID")
+    @GetMapping("/listDeptIdsByRoleId")
+    public List<Long> listDeptIdsByRoleId(@RequestParam Long roleId) {
+        return roleService.listDeptIdsByRoleId(roleId);
+    }
+}

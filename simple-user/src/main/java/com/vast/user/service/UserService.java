@@ -25,4 +25,14 @@ public interface UserService {
      * 导出全部用户数据。
      */
     List<UserExcel> exportUsers();
+
+    /**
+     * 根据用户ID查询用户（供其他服务通过 Feign 调用）。
+     */
+    UserDTO getUserDTOById(Long id);
+
+    /**
+     * 根据用户ID列表批量查询用户（供其他服务通过 Feign 调用）。
+     */
+    List<UserDTO> listUsersByIds(List<Long> ids);
 }

@@ -54,6 +54,19 @@
             <artifactId>spring-cloud-starter-sleuth</artifactId>
         </dependency>
 
+        <!-- Reactive Redis：网关权限共享缓存（WebFlux 响应式） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis-reactive</artifactId>
+        </dependency>
+
+        <!-- 公共工具：跨服务共享常量（纯 Java，无 Web 依赖） -->
+        <dependency>
+            <groupId>com.vast</groupId>
+            <artifactId>simple-common-util</artifactId>
+            <version>0.0.1-SNAPSHOT</version>
+        </dependency>
+
     </dependencies>
 
 </project>

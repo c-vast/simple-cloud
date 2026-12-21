@@ -171,4 +171,31 @@ public class UserServiceImpl implements UserService {
         }
         return result;
     }
+
+    @Override
+    @Cacheable(key = "'id:' + #id", unless = "#result == null")
+    public UserDTO getUserDTOById(Long id) {
+        UserDO userDO = userMapper.selectById(id);
+        if (userDO == null) {
+            return null;
+        }
+        UserDTO userDTO = new UserDTO();
+        BeanUtils.copyProperties(userDO, userDTO);
+        return userDTO;
+    }
+
+    @Override
+    public List<UserDTO> listUsersByIds(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return new ArrayList<>();
+        }
+        List<UserDO> userDOList = userMapper.selectBatchIds(ids);
+        List<UserDTO> result = new ArrayList<>(userDOList.size());
+        for (UserDO userDO : userDOList) {
+            UserDTO userDTO = new UserDTO();
+            BeanUtils.copyProperties(userDO, userDTO);
+            result.add(userDTO);
+        }
+        return result;
+    }
 }

@@ -1,0 +1,35 @@
+package com.vast.system.feign.fallback;
+
+import com.vast.system.dto.UserDTO;
+import com.vast.system.feign.UserFeignClient;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.cloud.openfeign.FallbackFactory;
+import org.springframework.stereotype.Component;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 用户服务调用失败降级：权限数据展示场景 fail-open（返回空），不影响权限配置本身。
+ */
+@Slf4j
+@Component
+public class UserFeignFallbackFactory implements FallbackFactory<UserFeignClient> {
+
+    @Override
+    public UserFeignClient create(Throwable cause) {
+        return new UserFeignClient() {
+            @Override
+            public UserDTO getUserById(Long id) {
+                log.error("调用用户服务失败(降级), id={}", id, cause);
+                return null;
+            }
+
+            @Override
+            public List<UserDTO> listUsersByIds(List<Long> ids) {
+                log.error("调用用户服务失败(降级), ids={}", ids, cause);
+                return new ArrayList<>();
+            }
+        };
+    }
+}

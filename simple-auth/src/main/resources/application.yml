@@ -1,5 +1,9 @@
 server:
   port: 8081
+# Feign 整合 CircuitBreaker 降级（开启后 @FeignClient 的 fallbackFactory 才会生效）
+feign:
+  circuitbreaker:
+    enabled: true
 jwt:
   secret: Kx9#vQ2pL7mZr4tYw8nB1cEf6hJs0dGu3iAo5xNe7qM!
   access-token-expiration: 86400000
@@ -23,6 +27,9 @@ spring:
         dashboard: localhost:8888
         port: 8719
       eager: true
+    circuitbreaker:
+      sentinel:
+        enabled: true
     nacos:
       discovery:
         # 服务注册地址

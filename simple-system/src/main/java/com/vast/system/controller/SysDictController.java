@@ -1,5 +1,6 @@
 package com.vast.system.controller;
 
+import com.vast.common.web.annotation.RequirePermission;
 import com.vast.common.web.result.Result;
 import com.vast.common.web.result.ResultWrapper;
 import com.vast.system.service.SysDictService;
@@ -20,6 +21,7 @@ public class SysDictController {
     private SysDictService sysDictService;
 
     @Operation(summary = "翻译")
+    @RequirePermission("system:dict:translate")
     @PostMapping("/translate")
     public Result<String> translate(@RequestParam String dictType,@RequestParam String code) {
         return ResultWrapper.success("翻译成功",sysDictService.translate(dictType, code));

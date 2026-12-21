@@ -57,6 +57,18 @@ public class UserController {
         return userService.getPageUsers(page, size);
     }
 
+    @Operation(summary = "根据用户ID查询用户（内部服务调用）")
+    @GetMapping("/getUserById")
+    public UserDTO getUserById(@RequestParam Long id) {
+        return userService.getUserDTOById(id);
+    }
+
+    @Operation(summary = "批量查询用户（内部服务调用）")
+    @GetMapping("/listUsersByIds")
+    public List<UserDTO> listUsersByIds(@RequestParam List<Long> ids) {
+        return userService.listUsersByIds(ids);
+    }
+
     @Operation(summary = "导入用户")
     @PostMapping("/import")
     public Result<Void> importUsers(@RequestParam("file") MultipartFile file) {

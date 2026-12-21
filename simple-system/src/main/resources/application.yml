@@ -1,6 +1,11 @@
 server:
   port: 8091
 
+# Feign 整合 CircuitBreaker 降级（开启后 @FeignClient 的 fallbackFactory 才会生效）
+feign:
+  circuitbreaker:
+    enabled: true
+
 # Spring
 spring:
   messages:
@@ -20,6 +25,9 @@ spring:
         dashboard: localhost:8888
         port: 8719
       eager: true
+    circuitbreaker:
+      sentinel:
+        enabled: true
     nacos:
       discovery:
         # 服务注册地址
