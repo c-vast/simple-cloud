@@ -27,3 +27,75 @@ CREATE TABLE t_sys_role_dept (
                                  id BIGINT PRIMARY KEY, role_id BIGINT NOT NULL, dept_id BIGINT NOT NULL,
                                  create_time DATETIME, update_time DATETIME, UNIQUE KEY uk_role_dept (role_id, dept_id)
 );
+
+-- ============================================
+-- 字典管理：表 + 菜单/按钮权限 + 超管授权
+-- ============================================
+
+-- 字典表
+CREATE TABLE IF NOT EXISTS t_sys_dict (
+  id BIGINT PRIMARY KEY COMMENT '主键',
+  dict_type VARCHAR(64) NOT NULL COMMENT '字典类型',
+  dict_code VARCHAR(64) NOT NULL COMMENT '字典编码',
+  dict_name VARCHAR(64) NOT NULL COMMENT '字典名称',
+  dict_value VARCHAR(128) COMMENT '字典值',
+  sort_no INT DEFAULT 0 COMMENT '排序',
+  status INT DEFAULT 1 COMMENT '状态：1正常 0停用',
+  remark VARCHAR(255) COMMENT '备注',
+  create_time DATETIME,
+  update_time DATETIME,
+  UNIQUE KEY uk_type_code (dict_type, dict_code)
+) COMMENT='系统字典表';
+
+-- 超管角色（role_code 唯一，已存在则忽略）
+INSERT IGNORE INTO t_sys_role (id, role_name, role_code, sort_no, status, remark, create_time, update_time)
+VALUES (1, '超级管理员', 'ADMIN', 0, 1, '拥有全部权限', NOW(), NOW());
+
+-- 字典管理菜单（顶级）与按钮权限
+-- 权限标识与 SysDictController 的 @RequirePermission 一一对应
+INSERT IGNORE INTO t_sys_menu (id, type, parent_id, name, path, component, permission, icon, sort_no, hidden, status, create_time, update_time) VALUES
+(3001, 2, 0,    '字典管理', '/system/dict', 'system/dict/index', 'system:dict:list',      'book',   30, 0, 1, NOW(), NOW()),
+(3002, 3, 3001, '字典翻译', '',             '',                  'system:dict:translate', '',        1, 1, 1, NOW(), NOW()),
+(3003, 3, 3001, '字典新增', '',             '',                  'system:dict:save',      '',        2, 1, 1, NOW(), NOW()),
+(3004, 3, 3001, '字典编辑', '',             '',                  'system:dict:update',    '',        3, 1, 1, NOW(), NOW()),
+(3005, 3, 3001, '字典删除', '',             '',                  'system:dict:remove',    '',        4, 1, 1, NOW(), NOW()),
+(3006, 3, 3001, '刷新缓存', '',             '',                  'system:dict:refresh',   '',        5, 1, 1, NOW(), NOW());
+
+-- 超管通配权限（*:*:* 可绕过所有 @RequirePermission 校验，见 PermissionAspect）
+INSERT IGNORE INTO t_sys_menu (id, type, parent_id, name, path, component, permission, icon, sort_no, hidden, status, create_time, update_time)
+VALUES (3007, 3, 0, '超管通配权限', '', '', '*:*:*', '', 0, 1, 1, NOW(), NOW());
+
+-- 给超管角色分配字典菜单及按钮（幂等，按 role_code 关联，避免硬编码 role_id）
+INSERT IGNORE INTO t_sys_role_menu (id, role_id, menu_id, create_time, update_time)
+SELECT 500000 + m.id, r.id, m.id, NOW(), NOW()
+FROM t_sys_role r
+CROSS JOIN t_sys_menu m
+WHERE r.role_code = 'ADMIN'
+  AND m.id BETWEEN 3001 AND 3007;
+
+-- ============================================
+-- 示例字典数据（INSERT IGNORE 靠 uk_type_code 幂等，可重复执行）
+-- 用于直接测试 translate 翻译接口，如 /sysDict/translate?dictType=sys_normal_disable&code=1
+-- ============================================
+INSERT IGNORE INTO t_sys_dict (id, dict_type, dict_code, dict_name, dict_value, sort_no, status, remark, create_time, update_time) VALUES
+-- 通用状态（对应各表 status 字段）
+(4001, 'sys_normal_disable', '0', '停用', '0', 1, 1, NULL, NOW(), NOW()),
+(4002, 'sys_normal_disable', '1', '正常', '1', 2, 1, NULL, NOW(), NOW()),
+-- 是/否（字符编码）
+(4003, 'sys_yes_no', 'Y', '是', 'Y', 1, 1, NULL, NOW(), NOW()),
+(4004, 'sys_yes_no', 'N', '否', 'N', 2, 1, NULL, NOW(), NOW()),
+-- 用户性别
+(4005, 'sys_user_sex', '0', '女', '0', 1, 1, NULL, NOW(), NOW()),
+(4006, 'sys_user_sex', '1', '男', '1', 2, 1, NULL, NOW(), NOW()),
+(4007, 'sys_user_sex', '2', '未知', '2', 3, 1, NULL, NOW(), NOW()),
+-- 菜单类型（对应 SysMenuDO.type）
+(4008, 'sys_menu_type', '1', '目录', '1', 1, 1, NULL, NOW(), NOW()),
+(4009, 'sys_menu_type', '2', '菜单', '2', 2, 1, NULL, NOW(), NOW()),
+(4010, 'sys_menu_type', '3', '按钮', '3', 3, 1, NULL, NOW(), NOW()),
+-- 是否显示（对应 SysMenuDO.hidden）
+(4011, 'sys_show_hide', '0', '显示', '0', 1, 1, NULL, NOW(), NOW()),
+(4012, 'sys_show_hide', '1', '隐藏', '1', 2, 1, NULL, NOW(), NOW()),
+-- 登录类型（示例，含停用项验证 status 过滤）
+(4013, 'sys_login_type', '0', '账号密码', '0', 1, 1, NULL, NOW(), NOW()),
+(4014, 'sys_login_type', '1', '手机验证码', '1', 2, 1, NULL, NOW(), NOW()),
+(4015, 'sys_login_type', '2', '第三方登录', '2', 3, 0, '已停用，translate 会回退为原code', NOW(), NOW());

@@ -75,6 +75,16 @@ public class RedisOperator {
         redisTemplate.opsForHash().putAll(key, value);
     }
 
+    /**
+     * 设置 key 的过期时间（秒）。
+     *
+     * @param key     缓存键
+     * @param timeout 过期时间，单位秒
+     */
+    public void expire(String key, long timeout) {
+        redisTemplate.expire(key, timeout, TimeUnit.SECONDS);
+    }
+
     public boolean hashExists(String key, String field) {
         return redisTemplate.opsForHash().hasKey(key, field);
     }
