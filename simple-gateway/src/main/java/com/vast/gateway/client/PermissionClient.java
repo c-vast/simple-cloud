@@ -1,6 +1,7 @@
 package com.vast.gateway.client;
 
 import com.vast.gateway.dto.UserPermissionDTO;
+import com.vast.gateway.result.Result;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.client.ServiceInstance;
@@ -36,7 +37,7 @@ public class PermissionClient {
     /**
      * 查询用户权限，失败或无法获取实例时返回空 Mono（fail-open 由上层过滤器决定）。
      */
-    public Mono<UserPermissionDTO> getUserPermissions(Long userId) {
+    public Mono<Result> getUserPermissions(Long userId) {
         ReactiveLoadBalancer<ServiceInstance> loadBalancer = loadBalancerClientFactory.getInstance(SERVICE_ID);
         return Mono.from(loadBalancer.choose())
                 .flatMap(response -> callRemote(response, userId))
@@ -46,7 +47,7 @@ public class PermissionClient {
                 });
     }
 
-    private Mono<UserPermissionDTO> callRemote(Response<ServiceInstance> response, Long userId) {
+    private Mono<Result> callRemote(Response<ServiceInstance> response, Long userId) {
         if (!response.hasServer()) {
             log.error("未找到可用实例: {}", SERVICE_ID);
             return Mono.empty();
@@ -57,7 +58,7 @@ public class PermissionClient {
                 .get()
                 .uri(url, uriBuilder -> uriBuilder.queryParam("userId", userId).build())
                 .retrieve()
-                .bodyToMono(UserPermissionDTO.class)
+                .bodyToMono(Result.class)
                 .timeout(TIMEOUT);
     }
 }

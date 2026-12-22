@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vast.gateway.cache.PermissionCache;
 import com.vast.gateway.client.PermissionClient;
 import com.vast.gateway.dto.UserPermissionDTO;
+import com.vast.gateway.result.Result;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
@@ -19,6 +20,7 @@ import reactor.core.publisher.Mono;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 权限透传过滤器：在鉴权过滤器之后执行，查询用户权限并写入请求头透传下游服务。
@@ -73,8 +75,16 @@ public class PermissionGlobalFilter implements GlobalFilter, Ordered {
         Mono<UserPermissionDTO> cached = permissionCache.get(userId);
         return cached.switchIfEmpty(
                         permissionClient.getUserPermissions(userId)
-                                .defaultIfEmpty(new UserPermissionDTO())
-                                .flatMap(permission -> {
+                                .defaultIfEmpty(new Result<UserPermissionDTO>())
+                                .flatMap(result -> {
+                                    if (!result.getSuccess()) {
+                                        log.error("查询用户权限失败, userId={}", userId);
+                                        return Mono.empty();
+                                    }
+                                    UserPermissionDTO permission = new UserPermissionDTO();
+                                    Map<String, Object> resultData = (Map<String, Object>) result.getData();
+                                    permission.setPermissions((List<String>) resultData.get("permissions"));
+                                    permission.setRoleCodes((List<String>) resultData.get("roleCodes"));
                                     permission.setUserId(userId);
                                     return permissionCache.put(userId, permission).thenReturn(permission);
                                 }))
