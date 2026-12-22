@@ -118,10 +118,10 @@ public class UserServiceImpl implements UserService {
 //        return user;
 //    }
 
-    @CacheEvict(key = "#id")
-    public void deleteUser(Long id) {
-        userMapper.deleteById(id);
-    }
+//    @CacheEvict(key = "#id")
+//    public void deleteUser(Long id) {
+//        userMapper.deleteById(id);
+//    }
 
     @Transactional(rollbackFor = Exception.class)
     @Override
@@ -173,7 +173,7 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    @Cacheable(key = "'id:' + #id", unless = "#result == null")
+//    @Cacheable(key = "'id:' + #id", unless = "#result == null")
     public UserDTO getUserDTOById(Long id) {
         UserDO userDO = userMapper.selectById(id);
         if (userDO == null) {
