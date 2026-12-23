@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.vast.common.redis.component.RedisOperator;
+import com.vast.common.util.PasswordUtils;
 import com.vast.common.web.exception.BusinessException;
 import com.vast.user.dto.UserDTO;
 import com.vast.user.entity.UserDO;
@@ -63,6 +64,8 @@ public class UserServiceImpl implements UserService {
 
         UserDO userDO = new UserDO();
         BeanUtils.copyProperties(userVO, userDO);
+        // 密码加密存储（DB 与 Redis 缓存均保存密文）
+        userDO.setPassword(PasswordUtils.encode(userVO.getPassword()));
         userDO.setEnable(ENABLE_NORMAL);
         int insert = userMapper.insert(userDO);
         if (insert != INSERT_SUCCESS) {
@@ -103,8 +106,10 @@ public class UserServiceImpl implements UserService {
         Page<UserDO> pages = new Page<>(page, size);
 
         LambdaQueryWrapper<UserDO> wrapper = new LambdaQueryWrapper<>();
-
-        return userMapper.selectPage(pages, wrapper);
+        Page<UserDO> result = userMapper.selectPage(pages, wrapper);
+        // 分页列表属于展示场景，密码脱敏
+        result.getRecords().forEach(userDO -> userDO.setPassword(null));
+        return result;
     }
 
 //    @Cacheable(key = "#id", unless = "#result == null")
@@ -146,8 +151,9 @@ public class UserServiceImpl implements UserService {
         userDO.setEmail(userExcel.getEmail());
         userDO.setMobile(userExcel.getMobile());
         userDO.setEnable(userExcel.getEnable() == null ? ENABLE_NORMAL : userExcel.getEnable());
-        userDO.setPassword(StringUtils.hasText(userExcel.getPassword())
-                ? userExcel.getPassword() : DEFAULT_IMPORT_PASSWORD);
+        String rawPassword = StringUtils.hasText(userExcel.getPassword())
+                ? userExcel.getPassword() : DEFAULT_IMPORT_PASSWORD;
+        userDO.setPassword(PasswordUtils.encode(rawPassword));
 
         int insert = userMapper.insert(userDO);
         if (insert != INSERT_SUCCESS) {
@@ -181,6 +187,7 @@ public class UserServiceImpl implements UserService {
         }
         UserDTO userDTO = new UserDTO();
         BeanUtils.copyProperties(userDO, userDTO);
+        userDTO.setPassword(null);
         return userDTO;
     }
 
@@ -194,6 +201,7 @@ public class UserServiceImpl implements UserService {
         for (UserDO userDO : userDOList) {
             UserDTO userDTO = new UserDTO();
             BeanUtils.copyProperties(userDO, userDTO);
+            userDTO.setPassword(null);
             result.add(userDTO);
         }
         return result;

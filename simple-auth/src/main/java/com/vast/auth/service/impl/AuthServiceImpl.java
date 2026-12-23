@@ -5,6 +5,7 @@ import com.vast.auth.dto.UserDTO;
 import com.vast.auth.feign.UserFeignClient;
 import com.vast.auth.service.AuthService;
 import com.vast.common.component.JwtComponent;
+import com.vast.common.util.PasswordUtils;
 import com.vast.common.web.exception.BusinessException;
 import com.vast.common.web.result.Result;
 import io.jsonwebtoken.Claims;
@@ -34,7 +35,7 @@ public class AuthServiceImpl implements AuthService {
             throw new BusinessException(result.getCode(), result.getMessage());
         }
         UserDTO userDTO = result.getData();
-        if (!userDTO.getPassword().equals(password)) {
+        if (userDTO == null || !PasswordUtils.matches(password, userDTO.getPassword())) {
             throw new BusinessException("用户名或密码错误");
         }
 
