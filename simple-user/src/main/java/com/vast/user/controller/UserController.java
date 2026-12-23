@@ -3,14 +3,24 @@ package com.vast.user.controller;
 import com.alibaba.excel.EasyExcel;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.vast.common.annotation.valid.InsertValid;
+import com.vast.common.annotation.valid.UpdateValid;
+import com.vast.common.web.audit.OperationLogQueryVO;
+import com.vast.common.web.audit.OperationLogRecord;
+import com.vast.common.web.annotation.OperationLog;
+import com.vast.common.web.annotation.RequirePermission;
 import com.vast.common.web.result.Result;
 import com.vast.common.web.result.ResultWrapper;
 import com.vast.common.web.util.I18nUtils;
 import com.vast.user.dto.UserDTO;
+import com.vast.user.dto.UserDetailDTO;
 import com.vast.user.entity.UserDO;
 import com.vast.user.listener.UserExcelListener;
 import com.vast.user.service.UserService;
+import com.vast.user.vo.ChangePasswordVO;
+import com.vast.user.vo.ResetPasswordVO;
 import com.vast.user.vo.UserExcel;
+import com.vast.user.vo.UserQueryVO;
+import com.vast.user.vo.UserUpdateVO;
 import com.vast.user.vo.UserVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -39,13 +49,14 @@ public class UserController {
     private UserService userService;
 
     @Operation(summary = "注册")
+    @OperationLog(module = "用户管理", action = "注册用户")
     @PostMapping("/register")
     public Result<Void> register(@RequestBody @Validated(InsertValid.class) UserVO userVO) {
         userService.register(userVO);
         return ResultWrapper.success(I18nUtils.msg("registered.successfully"));
     }
 
-    @Operation(summary = "根据用户名查询用户")
+    @Operation(summary = "根据用户名查询用户（内部服务调用，含密码密文）")
     @GetMapping("/getUser")
     public UserDTO getUser(String username) {
         return userService.getUserByUsername(username);
@@ -55,6 +66,89 @@ public class UserController {
     @GetMapping("/getPageUsers")
     public Page<UserDO> getPageUsers(@RequestParam Integer page, @RequestParam Integer size) {
         return userService.getPageUsers(page, size);
+    }
+
+    @Operation(summary = "用户列表（条件分页查询）")
+    @RequirePermission("system:user:list")
+    @GetMapping("/listUsers")
+    public Page<UserDetailDTO> listUsers(UserQueryVO queryVO) {
+        return userService.listUsers(queryVO);
+    }
+
+    @Operation(summary = "用户详情")
+    @RequirePermission("system:user:list")
+    @GetMapping("/detail")
+    public UserDetailDTO detail(@RequestParam Long id) {
+        return userService.getUserDetail(id);
+    }
+
+    @Operation(summary = "操作审计日志列表（转发至 simple-system 统一查询）")
+    @RequirePermission("system:operationLog:list")
+    @GetMapping("/operationLogs")
+    public Page<OperationLogRecord> operationLogs(OperationLogQueryVO queryVO) {
+        return userService.listOperationLogs(queryVO);
+    }
+
+    @Operation(summary = "修改当前登录用户密码")
+    @OperationLog(module = "用户管理", action = "修改密码")
+    @PostMapping("/changePassword")
+    public Result<Void> changePassword(@RequestBody @Validated(UpdateValid.class) ChangePasswordVO changePasswordVO) {
+        userService.changePassword(changePasswordVO);
+        return ResultWrapper.success();
+    }
+
+    @Operation(summary = "管理员重置用户密码")
+    @RequirePermission("system:user:resetPassword")
+    @OperationLog(module = "用户管理", action = "重置密码")
+    @PostMapping("/resetPassword")
+    public Result<Void> resetPassword(@RequestBody @Validated(UpdateValid.class) ResetPasswordVO resetPasswordVO) {
+        userService.resetPassword(resetPasswordVO);
+        return ResultWrapper.success();
+    }
+
+    @Operation(summary = "修改用户信息")
+    @RequirePermission("system:user:update")
+    @OperationLog(module = "用户管理", action = "修改用户信息")
+    @PostMapping("/update")
+    public Result<Void> update(@RequestBody @Validated(UpdateValid.class) UserUpdateVO userUpdateVO) {
+        userService.updateUser(userUpdateVO);
+        return ResultWrapper.success();
+    }
+
+    @Operation(summary = "启用/禁用用户")
+    @RequirePermission("system:user:update")
+    @OperationLog(module = "用户管理", action = "启用/禁用用户")
+    @PostMapping("/updateEnable")
+    public Result<Void> updateEnable(@RequestParam Long id, @RequestParam Integer enable) {
+        userService.updateEnable(id, enable);
+        return ResultWrapper.success();
+    }
+
+    @Operation(summary = "批量启用/禁用用户")
+    @RequirePermission("system:user:update")
+    @OperationLog(module = "用户管理", action = "批量启用/禁用用户")
+    @PostMapping("/batchUpdateEnable")
+    public Result<Void> batchUpdateEnable(@RequestParam List<Long> ids, @RequestParam Integer enable) {
+        userService.batchUpdateEnable(ids, enable);
+        return ResultWrapper.success();
+    }
+
+    @Operation(summary = "删除用户")
+    @RequirePermission("system:user:remove")
+    @OperationLog(module = "用户管理", action = "删除用户")
+    @DeleteMapping("/remove")
+    public Result<Void> remove(@RequestParam Long id) {
+        userService.remove(id);
+        return ResultWrapper.success();
+    }
+
+    @Operation(summary = "批量删除用户")
+    @RequirePermission("system:user:remove")
+    @OperationLog(module = "用户管理", action = "批量删除用户")
+    @DeleteMapping("/batchRemove")
+    public Result<Void> batchRemove(@RequestParam List<Long> ids) {
+        userService.batchRemove(ids);
+        return ResultWrapper.success();
     }
 
     @Operation(summary = "根据用户ID查询用户（内部服务调用）")
@@ -70,6 +164,8 @@ public class UserController {
     }
 
     @Operation(summary = "导入用户")
+    @RequirePermission("system:user:import")
+    @OperationLog(module = "用户管理", action = "导入用户")
     @PostMapping("/import")
     public Result<Void> importUsers(@RequestParam("file") MultipartFile file) {
         if (file.isEmpty()) {
@@ -91,6 +187,8 @@ public class UserController {
     }
 
     @Operation(summary = "导出用户")
+    @RequirePermission("system:user:export")
+    @OperationLog(module = "用户管理", action = "导出用户")
     @GetMapping("/export")
     public void exportUsers(HttpServletResponse response) throws IOException {
         List<UserExcel> users = userService.exportUsers();

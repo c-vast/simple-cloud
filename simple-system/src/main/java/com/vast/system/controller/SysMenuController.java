@@ -2,6 +2,7 @@ package com.vast.system.controller;
 
 import com.vast.common.annotation.valid.InsertValid;
 import com.vast.common.annotation.valid.UpdateValid;
+import com.vast.common.web.annotation.OperationLog;
 import com.vast.common.web.result.Result;
 import com.vast.common.web.result.ResultWrapper;
 import com.vast.system.dto.SysMenuDTO;
@@ -24,6 +25,7 @@ public class SysMenuController {
     private SysMenuService menuService;
 
     @Operation(summary = "新增菜单/按钮")
+    @OperationLog(module = "菜单管理", action = "新增菜单/按钮")
     @PostMapping("/save")
     public Result<Void> save(@RequestBody @Validated(InsertValid.class) SysMenuVO menuVO) {
         menuService.save(menuVO);
@@ -31,6 +33,7 @@ public class SysMenuController {
     }
 
     @Operation(summary = "更新菜单/按钮")
+    @OperationLog(module = "菜单管理", action = "更新菜单/按钮")
     @PostMapping("/update")
     public Result<Void> update(@RequestBody @Validated(UpdateValid.class) SysMenuVO menuVO) {
         menuService.update(menuVO);
@@ -38,6 +41,7 @@ public class SysMenuController {
     }
 
     @Operation(summary = "删除菜单/按钮")
+    @OperationLog(module = "菜单管理", action = "删除菜单/按钮")
     @DeleteMapping("/remove")
     public Result<Void> remove(@RequestParam Long id) {
         menuService.remove(id);

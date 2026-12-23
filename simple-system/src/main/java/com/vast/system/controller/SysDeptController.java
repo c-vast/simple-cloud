@@ -2,6 +2,7 @@ package com.vast.system.controller;
 
 import com.vast.common.annotation.valid.InsertValid;
 import com.vast.common.annotation.valid.UpdateValid;
+import com.vast.common.web.annotation.OperationLog;
 import com.vast.common.web.result.Result;
 import com.vast.common.web.result.ResultWrapper;
 import com.vast.system.dto.SysDeptDTO;
@@ -24,6 +25,7 @@ public class SysDeptController {
     private SysDeptService deptService;
 
     @Operation(summary = "新增部门")
+    @OperationLog(module = "部门管理", action = "新增部门")
     @PostMapping("/save")
     public Result<Void> save(@RequestBody @Validated(InsertValid.class) SysDeptVO deptVO) {
         deptService.save(deptVO);
@@ -31,6 +33,7 @@ public class SysDeptController {
     }
 
     @Operation(summary = "更新部门")
+    @OperationLog(module = "部门管理", action = "更新部门")
     @PostMapping("/update")
     public Result<Void> update(@RequestBody @Validated(UpdateValid.class) SysDeptVO deptVO) {
         deptService.update(deptVO);
@@ -38,6 +41,7 @@ public class SysDeptController {
     }
 
     @Operation(summary = "删除部门")
+    @OperationLog(module = "部门管理", action = "删除部门")
     @DeleteMapping("/remove")
     public Result<Void> remove(@RequestParam Long id) {
         deptService.remove(id);

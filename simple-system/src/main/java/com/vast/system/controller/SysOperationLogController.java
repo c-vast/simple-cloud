@@ -1,0 +1,56 @@
+package com.vast.system.controller;
+
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.vast.common.web.annotation.DisableOperationLog;
+import com.vast.common.web.annotation.RequirePermission;
+import com.vast.common.web.audit.OperationLogQueryVO;
+import com.vast.common.web.audit.OperationLogRecord;
+import com.vast.common.web.result.Result;
+import com.vast.common.web.result.ResultWrapper;
+import com.vast.system.service.SysOperationLogService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.*;
+
+/**
+ * 统一操作审计日志接口。
+ * /report 供其他服务经 Feign 上报（内部调用，不加权限注解）；
+ * /list 供管理端查询。
+ */
+@Slf4j
+@Tag(name = "操作审计日志")
+@RestController
+@RequestMapping("/sysOperationLog")
+public class SysOperationLogController {
+
+    @Autowired
+    private SysOperationLogService operationLogService;
+
+    @Operation(summary = "上报审计日志（内部服务调用）")
+    @DisableOperationLog
+    @PostMapping("/report")
+    public Result<Void> report(@RequestBody OperationLogRecord record) {
+        operationLogService.save(record);
+        return ResultWrapper.success();
+    }
+
+    /**
+     * 前端操作日志页面（菜单 3201，组件 system/operationLog/index）查询接口，经网关 /api/systems/sysOperationLog/list 访问。
+     * 支持按操作人账号/ID、模块、动作、URI、IP、成败、时间范围组合筛选，示例：
+     * ?page=1&size=10&operator=admin&module=用户管理&success=true&startTime=2026-01-01 00:00:00&endTime=2026-12-31 23:59:59
+     */
+    @Operation(summary = "分页查询操作审计日志", description = "支持按操作人/模块/动作/URI/IP/成败/时间范围筛选")
+    @RequirePermission("system:operationLog:list")
+    @GetMapping("/list")
+    public Page<OperationLogRecord> list(OperationLogQueryVO queryVO) {
+        return operationLogService.listOperationLogs(queryVO);
+    }
+
+    @Operation(summary = "分页查询操作审计日志（内部服务调用）")
+    @PostMapping("/listInternal")
+    public Page<OperationLogRecord> listInternal(@RequestBody OperationLogQueryVO queryVO) {
+        return operationLogService.listOperationLogs(queryVO);
+    }
+}

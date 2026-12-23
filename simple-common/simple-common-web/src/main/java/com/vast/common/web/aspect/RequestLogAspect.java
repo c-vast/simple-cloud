@@ -2,6 +2,7 @@ package com.vast.common.web.aspect;
 
 import com.vast.common.web.util.IpUtils;
 import com.vast.common.web.util.RequestUtils;
+import com.vast.common.web.util.SensitiveDataUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.JoinPoint;
 import org.aspectj.lang.ProceedingJoinPoint;
@@ -9,7 +10,6 @@ import org.aspectj.lang.annotation.*;
 import org.springframework.stereotype.Component;
 
 import javax.servlet.http.HttpServletRequest;
-import java.util.Arrays;
 
 @Slf4j
 @Aspect
@@ -28,7 +28,7 @@ public class RequestLogAspect {
         log.info("HTTP METHOD : {}", request.getMethod());
         log.info("IP : {}", IpUtils.getClientIp(request));
         log.info("CLASS METHOD : {}.{}", joinPoint.getSignature().getDeclaringTypeName(), joinPoint.getSignature().getName());
-        log.info("PARAMETER : {}", Arrays.toString(joinPoint.getArgs()));
+        log.info("PARAMETER : {}", SensitiveDataUtils.serializeArgs(joinPoint.getArgs()));
     }
 
     @Around("log()")
@@ -42,6 +42,6 @@ public class RequestLogAspect {
 
     @AfterReturning(pointcut = "log()", returning = "object")
     public void doAfterReturning(Object object) {
-        log.info("response={}", object);
+        log.info("response={}", SensitiveDataUtils.serializeResult(object));
     }
 }

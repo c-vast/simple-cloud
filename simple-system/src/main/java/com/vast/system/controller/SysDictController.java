@@ -2,6 +2,7 @@ package com.vast.system.controller;
 
 import com.vast.common.annotation.valid.InsertValid;
 import com.vast.common.annotation.valid.UpdateValid;
+import com.vast.common.web.annotation.OperationLog;
 import com.vast.common.web.annotation.RequirePermission;
 import com.vast.common.web.result.Result;
 import com.vast.common.web.result.ResultWrapper;
@@ -40,6 +41,7 @@ public class SysDictController {
 
     @Operation(summary = "新增字典")
     @RequirePermission("system:dict:save")
+    @OperationLog(module = "字典管理", action = "新增字典")
     @PostMapping("/save")
     public Result<Void> save(@RequestBody @Validated(InsertValid.class) SysDictVO dictVO) {
         sysDictService.save(dictVO);
@@ -48,6 +50,7 @@ public class SysDictController {
 
     @Operation(summary = "更新字典")
     @RequirePermission("system:dict:update")
+    @OperationLog(module = "字典管理", action = "更新字典")
     @PostMapping("/update")
     public Result<Void> update(@RequestBody @Validated(UpdateValid.class) SysDictVO dictVO) {
         sysDictService.update(dictVO);
@@ -56,6 +59,7 @@ public class SysDictController {
 
     @Operation(summary = "删除字典")
     @RequirePermission("system:dict:remove")
+    @OperationLog(module = "字典管理", action = "删除字典")
     @DeleteMapping("/remove")
     public Result<Void> remove(@RequestParam Long id) {
         sysDictService.remove(id);
@@ -64,6 +68,7 @@ public class SysDictController {
 
     @Operation(summary = "批量新增字典")
     @RequirePermission("system:dict:save")
+    @OperationLog(module = "字典管理", action = "批量新增字典")
     @PostMapping("/batchSave")
     public Result<Void> batchSave(@RequestBody List<SysDictVO> dictVOList) {
         sysDictService.batchSave(dictVOList);
@@ -96,6 +101,7 @@ public class SysDictController {
 
     @Operation(summary = "刷新指定类型字典缓存")
     @RequirePermission("system:dict:refresh")
+    @OperationLog(module = "字典管理", action = "刷新指定类型字典缓存")
     @PostMapping("/refreshCache")
     public Result<Void> refreshCache(@RequestParam String dictType) {
         sysDictService.refreshCache(dictType);
@@ -104,6 +110,7 @@ public class SysDictController {
 
     @Operation(summary = "刷新全部字典缓存")
     @RequirePermission("system:dict:refresh")
+    @OperationLog(module = "字典管理", action = "刷新全部字典缓存")
     @PostMapping("/refreshAllCache")
     public Result<Void> refreshAllCache() {
         sysDictService.refreshAllCache();

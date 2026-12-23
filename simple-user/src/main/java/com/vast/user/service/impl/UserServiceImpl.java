@@ -5,76 +5,79 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.vast.common.redis.component.RedisOperator;
 import com.vast.common.util.PasswordUtils;
+import com.vast.common.web.audit.OperationLogQueryVO;
+import com.vast.common.web.audit.OperationLogRecord;
+import com.vast.common.web.context.BaseContextHandler;
 import com.vast.common.web.exception.BusinessException;
 import com.vast.user.dto.UserDTO;
+import com.vast.user.dto.UserDetailDTO;
 import com.vast.user.entity.UserDO;
+import com.vast.user.feign.OperationLogFeignClient;
 import com.vast.user.mapper.UserMapper;
 import com.vast.user.service.UserService;
+import com.vast.user.vo.ChangePasswordVO;
+import com.vast.user.vo.ResetPasswordVO;
 import com.vast.user.vo.UserExcel;
+import com.vast.user.vo.UserQueryVO;
+import com.vast.user.vo.UserUpdateVO;
 import com.vast.user.vo.UserVO;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cache.annotation.CacheConfig;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.CachePut;
-import org.springframework.cache.annotation.Cacheable;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
-//@CacheConfig(cacheNames = "user")
 public class UserServiceImpl implements UserService {
 
     private static final String CACHE_KEY_USERNAME = "user:username";
     private static final String CACHE_KEY_USER_ID = "user:id";
+    private static final String CONTEXT_CURRENT_USER_ID = "currentUserId";
     private static final int ENABLE_NORMAL = 1;
     private static final int INSERT_SUCCESS = 1;
     private static final String DEFAULT_IMPORT_PASSWORD = "123456";
+    private static final int ENABLE_DISABLED = 0;
 
     @Autowired
     private UserMapper userMapper;
 
     @Autowired
+    private OperationLogFeignClient operationLogFeignClient;
+
+    @Autowired
     private RedisOperator redisOperator;
 
-    @Transactional
+    /** 受保护账号（逗号分隔），禁止删除/禁用，默认保护内置超管账号 admin */
+    @Value("${user.protected-usernames:admin}")
+    private String protectedUsernames;
+
+    @Transactional(rollbackFor = Exception.class)
     @Override
     public void register(UserVO userVO) {
         if (userVO == null) {
             throw new IllegalArgumentException("userVO is null");
         }
 
-        // 1. 构建包含 OR 条件的查询包装器
-        QueryWrapper<UserDO> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("username", userVO.getUsername())
-                .or()
-                .eq("mobile", userVO.getMobile())
-                .or()
-                .eq("email", userVO.getEmail());
-
-        // 2. 执行一次查询，获取匹配的记录总数
-        long count = userMapper.selectCount(queryWrapper);
-        if (count > 0) {
-            throw new BusinessException("用户名、手机号或邮箱已存在");
-        }
+        checkUnique(userVO.getUsername(), userVO.getMobile(), userVO.getEmail(), null);
 
         UserDO userDO = new UserDO();
         BeanUtils.copyProperties(userVO, userDO);
         // 密码加密存储（DB 与 Redis 缓存均保存密文）
         userDO.setPassword(PasswordUtils.encode(userVO.getPassword()));
         userDO.setEnable(ENABLE_NORMAL);
-        int insert = userMapper.insert(userDO);
-        if (insert != INSERT_SUCCESS) {
+        if (userMapper.insert(userDO) != INSERT_SUCCESS) {
             throw new BusinessException("插入失败");
         }
 
-        redisOperator.hashSet(CACHE_KEY_USERNAME, userDO.getUsername(), userDO);
-        redisOperator.hashSet(CACHE_KEY_USER_ID, String.valueOf(userDO.getId()), userDO);
-
+        refreshUserCache(userDO);
         //TODO 发送注册邮件
     }
 
@@ -89,13 +92,13 @@ public class UserServiceImpl implements UserService {
         } else {
             userDO = userMapper.selectOne(new QueryWrapper<UserDO>().eq("username", username));
             if (userDO != null) {
-                redisOperator.hashSet(CACHE_KEY_USERNAME, userDO.getUsername(), userDO);
-                redisOperator.hashSet(CACHE_KEY_USER_ID, String.valueOf(userDO.getId()), userDO);
+                refreshUserCache(userDO);
             }
         }
         if (userDO == null) {
             throw new BusinessException("未找到用户");
         }
+        // 供 auth 登录校验密码，保留密文密码
         UserDTO userDTO = new UserDTO();
         BeanUtils.copyProperties(userDO, userDTO);
         return userDTO;
@@ -104,29 +107,158 @@ public class UserServiceImpl implements UserService {
     @Override
     public Page<UserDO> getPageUsers(Integer page, Integer size) {
         Page<UserDO> pages = new Page<>(page, size);
-
-        LambdaQueryWrapper<UserDO> wrapper = new LambdaQueryWrapper<>();
-        Page<UserDO> result = userMapper.selectPage(pages, wrapper);
+        Page<UserDO> result = userMapper.selectPage(pages, new LambdaQueryWrapper<UserDO>());
         // 分页列表属于展示场景，密码脱敏
         result.getRecords().forEach(userDO -> userDO.setPassword(null));
         return result;
     }
 
-//    @Cacheable(key = "#id", unless = "#result == null")
-//    public UserDO getUserById(Long id) {
-//        return userMapper.selectById(id);
-//    }
-//
-//    @CachePut(key = "#user.id")
-//    public UserDO updateUser(UserDO user) {
-//        userMapper.updateById(user);
-//        return user;
-//    }
+    @Override
+    public Page<UserDetailDTO> listUsers(UserQueryVO queryVO) {
+        int page = queryVO.getPage() == null || queryVO.getPage() < 1 ? 1 : queryVO.getPage();
+        int size = queryVO.getSize() == null || queryVO.getSize() < 1 ? 10 : queryVO.getSize();
+        Page<UserDO> pages = new Page<>(page, size);
 
-//    @CacheEvict(key = "#id")
-//    public void deleteUser(Long id) {
-//        userMapper.deleteById(id);
-//    }
+        LambdaQueryWrapper<UserDO> wrapper = new LambdaQueryWrapper<UserDO>()
+                .like(StringUtils.hasText(queryVO.getUsername()), UserDO::getUsername, queryVO.getUsername())
+                .like(StringUtils.hasText(queryVO.getNickname()), UserDO::getNickname, queryVO.getNickname())
+                .like(StringUtils.hasText(queryVO.getMobile()), UserDO::getMobile, queryVO.getMobile())
+                .like(StringUtils.hasText(queryVO.getEmail()), UserDO::getEmail, queryVO.getEmail())
+                .eq(queryVO.getEnable() != null, UserDO::getEnable, queryVO.getEnable())
+                .orderByAsc(UserDO::getId);
+
+        Page<UserDO> result = userMapper.selectPage(pages, wrapper);
+        Page<UserDetailDTO> dtoPage = new Page<>(result.getCurrent(), result.getSize(), result.getTotal());
+        dtoPage.setRecords(result.getRecords().stream()
+                .map(this::convertToDetail)
+                .collect(Collectors.toList()));
+        return dtoPage;
+    }
+
+    @Override
+    public UserDetailDTO getUserDetail(Long id) {
+        return convertToDetail(userMapper.selectById(id));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void changePassword(ChangePasswordVO changePasswordVO) {
+        Long currentUserId = getCurrentUserId();
+        UserDO userDO = userMapper.selectById(currentUserId);
+        if (userDO == null) {
+            throw new BusinessException("用户不存在");
+        }
+        if (!PasswordUtils.matches(changePasswordVO.getOldPassword(), userDO.getPassword())) {
+            throw new BusinessException("旧密码错误");
+        }
+        if (PasswordUtils.matches(changePasswordVO.getNewPassword(), userDO.getPassword())) {
+            throw new BusinessException("新密码不能与原密码相同");
+        }
+        userDO.setPassword(PasswordUtils.encode(changePasswordVO.getNewPassword()));
+        if (userMapper.updateById(userDO) != INSERT_SUCCESS) {
+            throw new BusinessException("修改密码失败");
+        }
+        refreshUserCache(userDO);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void resetPassword(ResetPasswordVO resetPasswordVO) {
+        UserDO userDO = userMapper.selectById(resetPasswordVO.getUserId());
+        if (userDO == null) {
+            throw new BusinessException("用户不存在");
+        }
+        assertNotProtected(Collections.singletonList(userDO), "重置密码");
+        userDO.setPassword(PasswordUtils.encode(resetPasswordVO.getNewPassword()));
+        if (userMapper.updateById(userDO) != INSERT_SUCCESS) {
+            throw new BusinessException("重置密码失败");
+        }
+        refreshUserCache(userDO);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void updateUser(UserUpdateVO userUpdateVO) {
+        UserDO old = userMapper.selectById(userUpdateVO.getId());
+        if (old == null) {
+            throw new BusinessException("用户不存在");
+        }
+        checkUnique(null, userUpdateVO.getMobile(), userUpdateVO.getEmail(), userUpdateVO.getId());
+
+        UserDO userDO = new UserDO();
+        BeanUtils.copyProperties(userUpdateVO, userDO);
+        if (userUpdateVO.getEnable() == null) {
+            userDO.setEnable(old.getEnable());
+        }
+        if (userMapper.updateById(userDO) != INSERT_SUCCESS) {
+            throw new BusinessException("更新用户失败");
+        }
+        // 更新后按新数据刷新缓存（username 未变，先删旧 field 再写新值）
+        evictUserCache(old);
+        refreshUserCache(userMapper.selectById(userUpdateVO.getId()));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void remove(Long id) {
+        UserDO userDO = userMapper.selectById(id);
+        if (userDO == null) {
+            return;
+        }
+        assertNotProtected(Collections.singletonList(userDO), "删除");
+        evictUserCache(userDO);
+        userMapper.deleteById(id);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void batchRemove(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+        List<UserDO> userDOList = userMapper.selectBatchIds(ids);
+        assertNotProtected(userDOList, "删除");
+        for (UserDO userDO : userDOList) {
+            evictUserCache(userDO);
+        }
+        userMapper.deleteBatchIds(ids);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void updateEnable(Long id, Integer enable) {
+        UserDO userDO = userMapper.selectById(id);
+        if (userDO == null) {
+            throw new BusinessException("用户不存在");
+        }
+        if (Integer.valueOf(ENABLE_DISABLED).equals(enable)) {
+            assertNotProtected(Collections.singletonList(userDO), "禁用");
+        }
+        userDO.setEnable(enable);
+        if (userMapper.updateById(userDO) != INSERT_SUCCESS) {
+            throw new BusinessException("更新用户状态失败");
+        }
+        refreshUserCache(userDO);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void batchUpdateEnable(List<Long> ids, Integer enable) {
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+        List<UserDO> userDOList = userMapper.selectBatchIds(ids);
+        if (Integer.valueOf(ENABLE_DISABLED).equals(enable)) {
+            assertNotProtected(userDOList, "禁用");
+        }
+        for (UserDO userDO : userDOList) {
+            userDO.setEnable(enable);
+            if (userMapper.updateById(userDO) != INSERT_SUCCESS) {
+                throw new BusinessException("批量更新用户状态失败");
+            }
+            refreshUserCache(userDO);
+        }
+    }
 
     @Transactional(rollbackFor = Exception.class)
     @Override
@@ -135,15 +267,7 @@ public class UserServiceImpl implements UserService {
             throw new BusinessException("用户名不能为空");
         }
 
-        long count = userMapper.selectCount(new QueryWrapper<UserDO>()
-                .eq("username", userExcel.getUsername())
-                .or()
-                .eq("mobile", userExcel.getMobile())
-                .or()
-                .eq("email", userExcel.getEmail()));
-        if (count > 0) {
-            throw new BusinessException("用户名、手机号或邮箱已存在");
-        }
+        checkUnique(userExcel.getUsername(), userExcel.getMobile(), userExcel.getEmail(), null);
 
         UserDO userDO = new UserDO();
         userDO.setUsername(userExcel.getUsername());
@@ -155,13 +279,11 @@ public class UserServiceImpl implements UserService {
                 ? userExcel.getPassword() : DEFAULT_IMPORT_PASSWORD;
         userDO.setPassword(PasswordUtils.encode(rawPassword));
 
-        int insert = userMapper.insert(userDO);
-        if (insert != INSERT_SUCCESS) {
+        if (userMapper.insert(userDO) != INSERT_SUCCESS) {
             throw new BusinessException("插入失败");
         }
 
-        redisOperator.hashSet(CACHE_KEY_USERNAME, userDO.getUsername(), userDO);
-        redisOperator.hashSet(CACHE_KEY_USER_ID, String.valueOf(userDO.getId()), userDO);
+        refreshUserCache(userDO);
     }
 
     @Override
@@ -179,7 +301,6 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-//    @Cacheable(key = "'id:' + #id", unless = "#result == null")
     public UserDTO getUserDTOById(Long id) {
         UserDO userDO = userMapper.selectById(id);
         if (userDO == null) {
@@ -205,5 +326,100 @@ public class UserServiceImpl implements UserService {
             result.add(userDTO);
         }
         return result;
+    }
+
+    @Override
+    public Page<OperationLogRecord> listOperationLogs(OperationLogQueryVO queryVO) {
+        return operationLogFeignClient.listInternal(queryVO);
+    }
+
+    private void checkUnique(String username, String mobile, String email, Long excludeId) {
+        LambdaQueryWrapper<UserDO> wrapper = new LambdaQueryWrapper<UserDO>()
+                .and(w -> w.eq(StringUtils.hasText(username), UserDO::getUsername, username)
+                        .or(StringUtils.hasText(mobile))
+                        .eq(StringUtils.hasText(mobile), UserDO::getMobile, mobile)
+                        .or(StringUtils.hasText(email))
+                        .eq(StringUtils.hasText(email), UserDO::getEmail, email))
+                .ne(excludeId != null, UserDO::getId, excludeId);
+        if (userMapper.selectCount(wrapper) > 0) {
+            throw new BusinessException("用户名、手机号或邮箱已存在");
+        }
+    }
+
+    private Long getCurrentUserId() {
+        Object currentUserId = BaseContextHandler.get(CONTEXT_CURRENT_USER_ID);
+        if (currentUserId == null || !StringUtils.hasText(currentUserId.toString())) {
+            throw new BusinessException("未获取到登录用户");
+        }
+        try {
+            return Long.valueOf(currentUserId.toString());
+        } catch (NumberFormatException e) {
+            throw new BusinessException("登录用户标识无效");
+        }
+    }
+
+    /**
+     * 禁止删除/禁用当前登录用户与受保护账号（如内置超管）。
+     */
+    private void assertNotProtected(List<UserDO> users, String operation) {
+        if (users == null || users.isEmpty()) {
+            return;
+        }
+        Long currentUserId = getCurrentUserIdOrNull();
+        Set<String> protectedSet = parseProtectedUsernames();
+        for (UserDO userDO : users) {
+            if (currentUserId != null && currentUserId.equals(userDO.getId())) {
+                throw new BusinessException("不允许对当前登录用户执行" + operation + "操作");
+            }
+            if (protectedSet.contains(userDO.getUsername())) {
+                throw new BusinessException("不允许对超级管理员账号[" + userDO.getUsername() + "]执行" + operation + "操作");
+            }
+        }
+    }
+
+    private Long getCurrentUserIdOrNull() {
+        Object currentUserId = BaseContextHandler.get(CONTEXT_CURRENT_USER_ID);
+        if (currentUserId == null || !StringUtils.hasText(currentUserId.toString())) {
+            return null;
+        }
+        try {
+            return Long.valueOf(currentUserId.toString());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private Set<String> parseProtectedUsernames() {
+        Set<String> result = new HashSet<>();
+        if (StringUtils.hasText(protectedUsernames)) {
+            for (String name : protectedUsernames.split(",")) {
+                if (StringUtils.hasText(name)) {
+                    result.add(name.trim());
+                }
+            }
+        }
+        return result;
+    }
+
+    private void refreshUserCache(UserDO userDO) {
+        redisOperator.hashSet(CACHE_KEY_USERNAME, userDO.getUsername(), userDO);
+        redisOperator.hashSet(CACHE_KEY_USER_ID, String.valueOf(userDO.getId()), userDO);
+    }
+
+    private void evictUserCache(UserDO userDO) {
+        if (userDO == null) {
+            return;
+        }
+        redisOperator.hashDel(CACHE_KEY_USERNAME, userDO.getUsername());
+        redisOperator.hashDel(CACHE_KEY_USER_ID, String.valueOf(userDO.getId()));
+    }
+
+    private UserDetailDTO convertToDetail(UserDO userDO) {
+        if (userDO == null) {
+            return null;
+        }
+        UserDetailDTO dto = new UserDetailDTO();
+        BeanUtils.copyProperties(userDO, dto);
+        return dto;
     }
 }

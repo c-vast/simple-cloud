@@ -2,6 +2,7 @@ package com.vast.system.controller;
 
 import com.vast.common.annotation.valid.InsertValid;
 import com.vast.common.annotation.valid.UpdateValid;
+import com.vast.common.web.annotation.OperationLog;
 import com.vast.common.web.result.Result;
 import com.vast.common.web.result.ResultWrapper;
 import com.vast.system.dto.SysRoleDTO;
@@ -26,6 +27,7 @@ public class SysRoleController {
     private SysRoleService roleService;
 
     @Operation(summary = "新增角色")
+    @OperationLog(module = "角色管理", action = "新增角色")
     @PostMapping("/save")
     public Result<Void> save(@RequestBody @Validated(InsertValid.class) SysRoleVO roleVO) {
         roleService.save(roleVO);
@@ -33,6 +35,7 @@ public class SysRoleController {
     }
 
     @Operation(summary = "更新角色")
+    @OperationLog(module = "角色管理", action = "更新角色")
     @PostMapping("/update")
     public Result<Void> update(@RequestBody @Validated(UpdateValid.class) SysRoleVO roleVO) {
         roleService.update(roleVO);
@@ -40,6 +43,7 @@ public class SysRoleController {
     }
 
     @Operation(summary = "删除角色")
+    @OperationLog(module = "角色管理", action = "删除角色")
     @DeleteMapping("/remove")
     public Result<Void> remove(@RequestParam Long id) {
         roleService.remove(id);
@@ -71,6 +75,7 @@ public class SysRoleController {
     }
 
     @Operation(summary = "给用户分配角色")
+    @OperationLog(module = "角色管理", action = "给用户分配角色")
     @PostMapping("/assignUsers")
     public Result<Void> assignUsers(@RequestBody RoleAssignVO assignVO) {
         roleService.assignUsers(assignVO);
@@ -78,6 +83,7 @@ public class SysRoleController {
     }
 
     @Operation(summary = "给角色分配菜单/按钮")
+    @OperationLog(module = "角色管理", action = "给角色分配菜单/按钮")
     @PostMapping("/assignMenus")
     public Result<Void> assignMenus(@RequestBody RoleAssignVO assignVO) {
         roleService.assignMenus(assignVO);
@@ -91,6 +97,7 @@ public class SysRoleController {
     }
 
     @Operation(summary = "给角色分配数据权限部门")
+    @OperationLog(module = "角色管理", action = "给角色分配数据权限部门")
     @PostMapping("/assignDepts")
     public Result<Void> assignDepts(@RequestBody RoleAssignVO assignVO) {
         roleService.assignDepts(assignVO);

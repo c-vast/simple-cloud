@@ -99,3 +99,58 @@ INSERT IGNORE INTO t_sys_dict (id, dict_type, dict_code, dict_name, dict_value, 
 (4013, 'sys_login_type', '0', '账号密码', '0', 1, 1, NULL, NOW(), NOW()),
 (4014, 'sys_login_type', '1', '手机验证码', '1', 2, 1, NULL, NOW(), NOW()),
 (4015, 'sys_login_type', '2', '第三方登录', '2', 3, 0, '已停用，translate 会回退为原code', NOW(), NOW());
+
+-- ============================================
+-- 用户管理：菜单/按钮权限 + 超管授权
+-- 权限标识与 UserController 的 @RequirePermission 一一对应
+-- ============================================
+INSERT IGNORE INTO t_sys_menu (id, type, parent_id, name, path, component, permission, icon, sort_no, hidden, status, create_time, update_time) VALUES
+(3101, 2, 0,    '用户管理', '/system/user', 'system/user/index', 'system:user:list',         'user',   10, 0, 1, NOW(), NOW()),
+(3102, 3, 3101, '用户修改', '',             '',                  'system:user:update',       '',        1, 1, 1, NOW(), NOW()),
+(3103, 3, 3101, '重置密码', '',             '',                  'system:user:resetPassword','',        2, 1, 1, NOW(), NOW()),
+(3104, 3, 3101, '删除用户', '',             '',                  'system:user:remove',       '',        3, 1, 1, NOW(), NOW()),
+(3105, 3, 3101, '导入用户', '',             '',                  'system:user:import',       '',        4, 1, 1, NOW(), NOW()),
+(3106, 3, 3101, '导出用户', '',             '',                  'system:user:export',       '',        5, 1, 1, NOW(), NOW());
+
+-- 给超管角色分配用户管理菜单及按钮（幂等，按 role_code 关联）
+INSERT IGNORE INTO t_sys_role_menu (id, role_id, menu_id, create_time, update_time)
+SELECT 500000 + m.id, r.id, m.id, NOW(), NOW()
+FROM t_sys_role r
+CROSS JOIN t_sys_menu m
+WHERE r.role_code = 'ADMIN'
+  AND m.id BETWEEN 3101 AND 3106;
+
+-- ============================================
+-- 统一操作审计日志表（simple_sys 库，由 simple-system 统一落库与定时清理）
+-- simple-user / simple-system 的审计日志均汇聚至此表
+-- 清理策略由 simple-system 定时任务执行，可配置：
+--   audit.log.retention-days（默认 90 天）、audit.log.clean-cron（默认每天 03:00）
+-- ============================================
+CREATE TABLE IF NOT EXISTS t_sys_operation_log (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    operator_id BIGINT COMMENT '操作人ID',
+    operator VARCHAR(64) COMMENT '操作人账号',
+    ip VARCHAR(64) COMMENT '客户端IP',
+    method VARCHAR(16) COMMENT 'HTTP方法',
+    uri VARCHAR(256) COMMENT '请求URI',
+    module VARCHAR(64) COMMENT '操作模块',
+    action VARCHAR(64) COMMENT '操作动作',
+    params TEXT COMMENT '脱敏后的请求参数',
+    success TINYINT(1) DEFAULT 1 COMMENT '是否成功',
+    error VARCHAR(1024) COMMENT '失败原因',
+    cost_ms BIGINT COMMENT '耗时(ms)',
+    create_time DATETIME DEFAULT NOW() COMMENT '操作时间',
+    KEY idx_create_time (create_time),
+    KEY idx_operator_id (operator_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='操作审计日志';
+
+-- 审计日志查询菜单权限（ID 3201，与用户管理 3101-3106 隔离）
+INSERT IGNORE INTO t_sys_menu (id, type, parent_id, name, path, component, permission, icon, sort_no, hidden, status, create_time, update_time) VALUES
+(3201, 2, 0, '操作日志', '/system/operationLog', 'system/operationLog/index', 'system:operationLog:list', 'log', 11, 0, 1, NOW(), NOW());
+
+INSERT IGNORE INTO t_sys_role_menu (id, role_id, menu_id, create_time, update_time)
+SELECT 500000 + m.id, r.id, m.id, NOW(), NOW()
+FROM t_sys_role r
+CROSS JOIN t_sys_menu m
+WHERE r.role_code = 'ADMIN'
+  AND m.id = 3201;
