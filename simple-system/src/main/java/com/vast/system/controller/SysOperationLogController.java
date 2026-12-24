@@ -1,18 +1,27 @@
 package com.vast.system.controller;
 
+import com.alibaba.excel.EasyExcel;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.vast.common.web.annotation.DisableOperationLog;
+import com.vast.common.web.annotation.OperationLog;
 import com.vast.common.web.annotation.RequirePermission;
 import com.vast.common.web.audit.OperationLogQueryVO;
 import com.vast.common.web.audit.OperationLogRecord;
 import com.vast.common.web.result.Result;
 import com.vast.common.web.result.ResultWrapper;
 import com.vast.system.service.SysOperationLogService;
+import com.vast.system.vo.OperationLogExcel;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
+
+import javax.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 /**
  * 统一操作审计日志接口。
@@ -52,5 +61,20 @@ public class SysOperationLogController {
     @PostMapping("/listInternal")
     public Page<OperationLogRecord> listInternal(@RequestBody OperationLogQueryVO queryVO) {
         return operationLogService.listOperationLogs(queryVO);
+    }
+
+    @Operation(summary = "导出操作审计日志", description = "按查询条件导出，最多 10000 条")
+    @RequirePermission("system:operationLog:export")
+    @OperationLog(module = "操作日志", action = "导出操作日志")
+    @GetMapping("/export")
+    public void export(OperationLogQueryVO queryVO, HttpServletResponse response) throws IOException {
+        List<OperationLogExcel> logs = operationLogService.exportOperationLogs(queryVO);
+        response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        String fileName = URLEncoder.encode("操作审计日志", StandardCharsets.UTF_8.name()).replaceAll("\\+", "%20");
+        response.setHeader("Content-Disposition", "attachment;filename*=utf-8''" + fileName + ".xlsx");
+        EasyExcel.write(response.getOutputStream(), OperationLogExcel.class)
+                .sheet("操作审计日志")
+                .doWrite(logs);
     }
 }

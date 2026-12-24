@@ -8,16 +8,22 @@ import com.vast.common.web.audit.OperationLogRecord;
 import com.vast.system.entity.SysOperationLogDO;
 import com.vast.system.mapper.SysOperationLogMapper;
 import com.vast.system.service.SysOperationLogService;
+import com.vast.system.vo.OperationLogExcel;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.util.ArrayList;
 import java.util.Calendar;
-import java.util.Date;
+import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 public class SysOperationLogServiceImpl implements SysOperationLogService {
+
+    /** 单次导出上限，防止一次性加载过多数据导致 OOM */
+    private static final int MAX_EXPORT_SIZE = 10000;
 
     @Autowired
     private SysOperationLogMapper operationLogMapper;
@@ -41,9 +47,36 @@ public class SysOperationLogServiceImpl implements SysOperationLogService {
 
     @Override
     public Page<OperationLogRecord> listOperationLogs(OperationLogQueryVO queryVO) {
+        if (queryVO == null) {
+            queryVO = new OperationLogQueryVO();
+        }
         int page = queryVO.getPage() == null || queryVO.getPage() < 1 ? 1 : queryVO.getPage();
         int size = queryVO.getSize() == null || queryVO.getSize() < 1 ? 10 : queryVO.getSize();
-        LambdaQueryWrapper<SysOperationLogDO> wrapper = new LambdaQueryWrapper<SysOperationLogDO>()
+        Page<SysOperationLogDO> doPage = operationLogMapper.selectPage(new Page<>(page, size), buildWrapper(queryVO));
+        Page<OperationLogRecord> result = new Page<>(doPage.getCurrent(), doPage.getSize(), doPage.getTotal());
+        result.setRecords(doPage.getRecords().stream().map(this::toRecord).collect(Collectors.toList()));
+        return result;
+    }
+
+    @Override
+    public List<OperationLogExcel> exportOperationLogs(OperationLogQueryVO queryVO) {
+        LambdaQueryWrapper<SysOperationLogDO> wrapper = buildWrapper(queryVO).last("LIMIT " + MAX_EXPORT_SIZE);
+        List<SysOperationLogDO> list = operationLogMapper.selectList(wrapper);
+        if (list == null || list.isEmpty()) {
+            return new ArrayList<>();
+        }
+        return list.stream().map(logDO -> {
+            OperationLogExcel excel = new OperationLogExcel();
+            BeanUtils.copyProperties(logDO, excel);
+            return excel;
+        }).collect(Collectors.toList());
+    }
+
+    private LambdaQueryWrapper<SysOperationLogDO> buildWrapper(OperationLogQueryVO queryVO) {
+        if (queryVO == null) {
+            queryVO = new OperationLogQueryVO();
+        }
+        return new LambdaQueryWrapper<SysOperationLogDO>()
                 .eq(queryVO.getOperatorId() != null, SysOperationLogDO::getOperatorId, queryVO.getOperatorId())
                 .like(StringUtils.hasText(queryVO.getOperator()), SysOperationLogDO::getOperator, queryVO.getOperator())
                 .eq(StringUtils.hasText(queryVO.getModule()), SysOperationLogDO::getModule, queryVO.getModule())
@@ -54,15 +87,13 @@ public class SysOperationLogServiceImpl implements SysOperationLogService {
                 .ge(queryVO.getStartTime() != null, SysOperationLogDO::getCreateTime, queryVO.getStartTime())
                 .le(queryVO.getEndTime() != null, SysOperationLogDO::getCreateTime, queryVO.getEndTime())
                 .orderByDesc(SysOperationLogDO::getCreateTime);
-        Page<SysOperationLogDO> doPage = operationLogMapper.selectPage(new Page<>(page, size), wrapper);
-        Page<OperationLogRecord> result = new Page<>(doPage.getCurrent(), doPage.getSize(), doPage.getTotal());
-        result.setRecords(doPage.getRecords().stream().map(logDO -> {
-            OperationLogRecord record = new OperationLogRecord();
-            BeanUtils.copyProperties(logDO, record);
-            record.setOperatorId(logDO.getOperatorId() == null ? null : String.valueOf(logDO.getOperatorId()));
-            return record;
-        }).collect(java.util.stream.Collectors.toList()));
-        return result;
+    }
+
+    private OperationLogRecord toRecord(SysOperationLogDO logDO) {
+        OperationLogRecord record = new OperationLogRecord();
+        BeanUtils.copyProperties(logDO, record);
+        record.setOperatorId(logDO.getOperatorId() == null ? null : String.valueOf(logDO.getOperatorId()));
+        return record;
     }
 
     @Override

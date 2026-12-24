@@ -146,11 +146,12 @@ CREATE TABLE IF NOT EXISTS t_sys_operation_log (
 
 -- 审计日志查询菜单权限（ID 3201，与用户管理 3101-3106 隔离）
 INSERT IGNORE INTO t_sys_menu (id, type, parent_id, name, path, component, permission, icon, sort_no, hidden, status, create_time, update_time) VALUES
-(3201, 2, 0, '操作日志', '/system/operationLog', 'system/operationLog/index', 'system:operationLog:list', 'log', 11, 0, 1, NOW(), NOW());
+(3201, 2, 0,    '操作日志', '/system/operationLog', 'system/operationLog/index', 'system:operationLog:list',   'log', 11, 0, 1, NOW(), NOW()),
+(3202, 3, 3201, '导出日志', '',                     '',                          'system:operationLog:export', '',    1, 1, 1, NOW(), NOW());
 
 INSERT IGNORE INTO t_sys_role_menu (id, role_id, menu_id, create_time, update_time)
 SELECT 500000 + m.id, r.id, m.id, NOW(), NOW()
 FROM t_sys_role r
 CROSS JOIN t_sys_menu m
 WHERE r.role_code = 'ADMIN'
-  AND m.id = 3201;
+  AND m.id IN (3201, 3202);

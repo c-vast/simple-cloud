@@ -34,6 +34,11 @@
             <groupId>cn.hutool</groupId>
             <artifactId>hutool-all</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.vast</groupId>
+            <artifactId>simple-common-util</artifactId>
+            <version>0.0.1-SNAPSHOT</version>
+        </dependency>
 
         <!-- 提供内部 Feign 调用拦截器，统一打标跳过重复审计 -->
         <dependency>

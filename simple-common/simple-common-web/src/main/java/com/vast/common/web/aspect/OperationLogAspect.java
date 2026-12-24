@@ -1,6 +1,7 @@
 package com.vast.common.web.aspect;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.vast.common.constant.HeaderConstants;
 import com.vast.common.web.annotation.OperationLog;
 import com.vast.common.web.audit.OperationLogRecord;
 import com.vast.common.web.audit.OperationLogStore;
@@ -37,7 +38,7 @@ import java.util.concurrent.TimeUnit;
 public class OperationLogAspect {
 
     /** 内部 Feign 调用标记头，携带此头的请求跳过操作审计 */
-    public static final String INTERNAL_CALL_HEADER = "X-Internal-Call";
+    public static final String INTERNAL_CALL_HEADER = HeaderConstants.INTERNAL_CALL;
 
     private final ExecutorService executor = new ThreadPoolExecutor(
             1, 2, 60L, TimeUnit.SECONDS, new LinkedBlockingQueue<>(1024),

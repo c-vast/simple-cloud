@@ -1,6 +1,6 @@
 package com.vast.common.web.feign;
 
-import com.vast.common.web.aspect.OperationLogAspect;
+import com.vast.common.constant.HeaderConstants;
 import feign.RequestInterceptor;
 import feign.RequestTemplate;
 import org.springframework.stereotype.Component;
@@ -13,6 +13,6 @@ public class InternalCallFeignInterceptor implements RequestInterceptor {
 
     @Override
     public void apply(RequestTemplate template) {
-        template.header(OperationLogAspect.INTERNAL_CALL_HEADER, "true");
+        template.header(HeaderConstants.INTERNAL_CALL, "true");
     }
 }
