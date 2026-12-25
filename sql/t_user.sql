@@ -38,6 +38,6 @@ CREATE TABLE `t_user`  (
 -- ----------------------------
 -- Records of t_user
 -- ----------------------------
-INSERT INTO `t_user` VALUES (2106014985536102401, 'admin', 'admin@124', '管理员', 'hechenghao1998@foxmail.com', '13609510597', 1, '2026-10-02 13:34:35', '2026-10-02 13:34:35', 0);
+INSERT INTO `t_user` VALUES (1, 'admin', 'admin@124', '管理员', 'hechenghao1998@foxmail.com', '13609510597', 1, '2026-10-02 13:34:35', '2026-10-02 13:34:35', 0);
 
 SET FOREIGN_KEY_CHECKS = 1;

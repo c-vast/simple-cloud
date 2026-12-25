@@ -18,6 +18,7 @@ import com.vast.user.listener.UserExcelListener;
 import com.vast.user.service.UserService;
 import com.vast.user.vo.ChangePasswordVO;
 import com.vast.user.vo.ResetPasswordVO;
+import com.vast.user.vo.UserAddVO;
 import com.vast.user.vo.UserExcel;
 import com.vast.user.vo.UserQueryVO;
 import com.vast.user.vo.UserUpdateVO;
@@ -54,6 +55,15 @@ public class UserController {
     public Result<Void> register(@RequestBody @Validated(InsertValid.class) UserVO userVO) {
         userService.register(userVO);
         return ResultWrapper.success(I18nUtils.msg("registered.successfully"));
+    }
+
+    @Operation(summary = "添加用户（含用户-角色关联）")
+    @RequirePermission("system:user:save")
+    @OperationLog(module = "用户管理", action = "添加用户")
+    @PostMapping({"/add", "/save"})
+    public Result<Void> addUser(@RequestBody @Validated(InsertValid.class) UserAddVO userAddVO) {
+        userService.addUser(userAddVO);
+        return ResultWrapper.success(I18nUtils.msg("added.successfully"));
     }
 
     @Operation(summary = "根据用户名查询用户（内部服务调用，含密码密文）")

@@ -1,7 +1,13 @@
 package com.vast.common.web.result;
 
+import com.fasterxml.jackson.core.JsonGenerator;
+import com.fasterxml.jackson.databind.JsonSerializer;
+import com.fasterxml.jackson.databind.SerializerProvider;
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.vast.common.web.enums.ResultCode;
 import lombok.AllArgsConstructor;
+
+import java.io.IOException;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -22,7 +28,15 @@ public class Result<T> {
     private Integer code;
     private String message;
     private T data;
+    @JsonSerialize(using = NumericLongSerializer.class)
     private Long timestamp;
+
+    public static class NumericLongSerializer extends JsonSerializer<Long> {
+        @Override
+        public void serialize(Long value, JsonGenerator gen, SerializerProvider serializers) throws IOException {
+            gen.writeNumber(value);
+        }
+    }
 
     public Result(ResultCode resultCode) {
         this.code = resultCode.getCode();

@@ -4,6 +4,7 @@ import com.vast.system.dto.SysRoleDTO;
 import com.vast.system.dto.UserDTO;
 import com.vast.system.vo.RoleAssignVO;
 import com.vast.system.vo.SysRoleVO;
+import com.vast.system.vo.UserRoleAssignVO;
 
 import java.util.List;
 
@@ -27,6 +28,9 @@ public interface SysRoleService {
 
     /** 给用户分配角色（先删后插） */
     void assignUsers(RoleAssignVO assignVO);
+
+    /** 按用户追加角色关联（内部服务调用，不清除用户已有角色） */
+    void assignRolesToUser(UserRoleAssignVO assignVO);
 
     /** 给角色分配菜单/按钮（先删后插） */
     void assignMenus(RoleAssignVO assignVO);

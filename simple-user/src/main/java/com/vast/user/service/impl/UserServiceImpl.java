@@ -9,14 +9,18 @@ import com.vast.common.web.audit.OperationLogQueryVO;
 import com.vast.common.web.audit.OperationLogRecord;
 import com.vast.common.web.context.BaseContextHandler;
 import com.vast.common.web.exception.BusinessException;
+import com.vast.common.web.result.Result;
 import com.vast.user.dto.UserDTO;
 import com.vast.user.dto.UserDetailDTO;
 import com.vast.user.entity.UserDO;
 import com.vast.user.feign.OperationLogFeignClient;
+import com.vast.user.feign.SysRoleFeignClient;
 import com.vast.user.mapper.UserMapper;
 import com.vast.user.service.UserService;
 import com.vast.user.vo.ChangePasswordVO;
 import com.vast.user.vo.ResetPasswordVO;
+import com.vast.user.vo.UserAddVO;
+import com.vast.user.vo.UserRoleAssignVO;
 import com.vast.user.vo.UserExcel;
 import com.vast.user.vo.UserQueryVO;
 import com.vast.user.vo.UserUpdateVO;
@@ -26,6 +30,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
@@ -53,6 +58,9 @@ public class UserServiceImpl implements UserService {
     private OperationLogFeignClient operationLogFeignClient;
 
     @Autowired
+    private SysRoleFeignClient sysRoleFeignClient;
+
+    @Autowired
     private RedisOperator redisOperator;
 
     /** 受保护账号（逗号分隔），禁止删除/禁用，默认保护内置超管账号 admin */
@@ -62,6 +70,28 @@ public class UserServiceImpl implements UserService {
     @Transactional(rollbackFor = Exception.class)
     @Override
     public void register(UserVO userVO) {
+        createUser(userVO);
+        //TODO 发送注册邮件
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public void addUser(UserAddVO userAddVO) {
+        UserDO userDO = createUser(userAddVO);
+        if (CollectionUtils.isEmpty(userAddVO.getRoleIds())) {
+            return;
+        }
+        UserRoleAssignVO assignVO = new UserRoleAssignVO();
+        assignVO.setUserId(userDO.getId());
+        assignVO.setRoleIds(userAddVO.getRoleIds());
+        Result<Void> result = sysRoleFeignClient.assignRolesToUser(assignVO);
+        if (result == null || !Boolean.TRUE.equals(result.getSuccess())) {
+            throw new BusinessException("分配用户角色失败"
+                    + (result == null || result.getMessage() == null ? "" : "：" + result.getMessage()));
+        }
+    }
+
+    private UserDO createUser(UserVO userVO) {
         if (userVO == null) {
             throw new IllegalArgumentException("userVO is null");
         }
@@ -78,7 +108,7 @@ public class UserServiceImpl implements UserService {
         }
 
         refreshUserCache(userDO);
-        //TODO 发送注册邮件
+        return userDO;
     }
 
     @Override

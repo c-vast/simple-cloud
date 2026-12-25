@@ -110,7 +110,8 @@ INSERT IGNORE INTO t_sys_menu (id, type, parent_id, name, path, component, permi
 (3103, 3, 3101, '重置密码', '',             '',                  'system:user:resetPassword','',        2, 1, 1, NOW(), NOW()),
 (3104, 3, 3101, '删除用户', '',             '',                  'system:user:remove',       '',        3, 1, 1, NOW(), NOW()),
 (3105, 3, 3101, '导入用户', '',             '',                  'system:user:import',       '',        4, 1, 1, NOW(), NOW()),
-(3106, 3, 3101, '导出用户', '',             '',                  'system:user:export',       '',        5, 1, 1, NOW(), NOW());
+(3106, 3, 3101, '导出用户', '',             '',                  'system:user:export',       '',        5, 1, 1, NOW(), NOW()),
+(3107, 3, 3101, '添加用户', '',             '',                  'system:user:save',         '',        6, 1, 1, NOW(), NOW());
 
 -- 给超管角色分配用户管理菜单及按钮（幂等，按 role_code 关联）
 INSERT IGNORE INTO t_sys_role_menu (id, role_id, menu_id, create_time, update_time)
@@ -118,7 +119,7 @@ SELECT 500000 + m.id, r.id, m.id, NOW(), NOW()
 FROM t_sys_role r
 CROSS JOIN t_sys_menu m
 WHERE r.role_code = 'ADMIN'
-  AND m.id BETWEEN 3101 AND 3106;
+  AND m.id BETWEEN 3101 AND 3107;
 
 -- ============================================
 -- 统一操作审计日志表（simple_sys 库，由 simple-system 统一落库与定时清理）

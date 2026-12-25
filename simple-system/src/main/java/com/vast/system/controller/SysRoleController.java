@@ -2,6 +2,7 @@ package com.vast.system.controller;
 
 import com.vast.common.annotation.valid.InsertValid;
 import com.vast.common.annotation.valid.UpdateValid;
+import com.vast.common.web.annotation.DisableOperationLog;
 import com.vast.common.web.annotation.OperationLog;
 import com.vast.common.web.result.Result;
 import com.vast.common.web.result.ResultWrapper;
@@ -10,6 +11,7 @@ import com.vast.system.dto.UserDTO;
 import com.vast.system.service.SysRoleService;
 import com.vast.system.vo.RoleAssignVO;
 import com.vast.system.vo.SysRoleVO;
+import com.vast.system.vo.UserRoleAssignVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -79,6 +81,14 @@ public class SysRoleController {
     @PostMapping("/assignUsers")
     public Result<Void> assignUsers(@RequestBody RoleAssignVO assignVO) {
         roleService.assignUsers(assignVO);
+        return ResultWrapper.success();
+    }
+
+    @Operation(summary = "按用户追加角色关联（内部服务调用）")
+    @DisableOperationLog
+    @PostMapping("/assignRolesToUser")
+    public Result<Void> assignRolesToUser(@RequestBody @Validated UserRoleAssignVO assignVO) {
+        roleService.assignRolesToUser(assignVO);
         return ResultWrapper.success();
     }
 

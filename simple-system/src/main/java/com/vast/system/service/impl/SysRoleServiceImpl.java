@@ -17,6 +17,7 @@ import com.vast.system.mapper.SysUserRoleMapper;
 import com.vast.system.service.SysRoleService;
 import com.vast.system.vo.RoleAssignVO;
 import com.vast.system.vo.SysRoleVO;
+import com.vast.system.vo.UserRoleAssignVO;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -24,7 +25,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -131,6 +135,46 @@ public class SysRoleServiceImpl implements SysRoleService {
         userRoleMapper.delete(new LambdaQueryWrapper<SysUserRoleDO>().eq(SysUserRoleDO::getRoleId, roleId));
         insertUserRoles(roleId, assignVO.getUserIds());
         cacheInvalidator.invalidateByRoleId(roleId, null);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void assignRolesToUser(UserRoleAssignVO assignVO) {
+        Long userId = assignVO.getUserId();
+        if (userId == null) {
+            throw new BusinessException("用户ID不能为空");
+        }
+        List<Long> roleIds = assignVO.getRoleIds();
+        if (CollectionUtils.isEmpty(roleIds)) {
+            return;
+        }
+        List<Long> distinctRoleIds = roleIds.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .collect(Collectors.toList());
+        if (distinctRoleIds.isEmpty()) {
+            return;
+        }
+        // 校验角色存在，避免写入无效关联
+        List<SysRoleDO> roles = roleMapper.selectBatchIds(distinctRoleIds);
+        if (roles.size() != distinctRoleIds.size()) {
+            throw new BusinessException("角色不存在");
+        }
+        Set<Long> existingRoleIds = userRoleMapper.selectList(
+                        new LambdaQueryWrapper<SysUserRoleDO>().eq(SysUserRoleDO::getUserId, userId))
+                .stream()
+                .map(SysUserRoleDO::getRoleId)
+                .collect(Collectors.toSet());
+        for (Long roleId : distinctRoleIds) {
+            if (!existingRoleIds.contains(roleId)) {
+                SysUserRoleDO relation = new SysUserRoleDO();
+                relation.setUserId(userId);
+                relation.setRoleId(roleId);
+                userRoleMapper.insert(relation);
+            }
+        }
+        // 用户新增角色后，清除该用户的网关权限缓存
+        cacheInvalidator.invalidateUsers(Collections.singleton(userId));
     }
 
     @Override

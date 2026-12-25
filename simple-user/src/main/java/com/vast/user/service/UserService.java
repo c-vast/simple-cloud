@@ -8,6 +8,7 @@ import com.vast.user.dto.UserDetailDTO;
 import com.vast.user.entity.UserDO;
 import com.vast.user.vo.ChangePasswordVO;
 import com.vast.user.vo.ResetPasswordVO;
+import com.vast.user.vo.UserAddVO;
 import com.vast.user.vo.UserExcel;
 import com.vast.user.vo.UserQueryVO;
 import com.vast.user.vo.UserUpdateVO;
@@ -18,6 +19,11 @@ import java.util.List;
 public interface UserService {
 
     void register(UserVO userVO);
+
+    /**
+     * 后台添加用户（仿照注册流程，并同步建立用户-角色关联）。
+     */
+    void addUser(UserAddVO userAddVO);
 
     UserDTO getUserByUsername(String username);
 
