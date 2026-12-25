@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 /**
  * 调用 simple-system 权限管理服务，维护用户与角色关联。
  */
-@FeignClient(name = "simple-system", path = "/sysRole")
+@FeignClient(name = "simple-system", contextId = "sysRoleClient", path = "/sysRole")
 public interface SysRoleFeignClient {
 
     @PostMapping("/assignRolesToUser")
