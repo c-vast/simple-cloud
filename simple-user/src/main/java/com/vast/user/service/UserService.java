@@ -9,15 +9,26 @@ import com.vast.user.entity.UserDO;
 import com.vast.user.vo.ChangePasswordVO;
 import com.vast.user.vo.ResetPasswordVO;
 import com.vast.user.vo.UserAddVO;
-import com.vast.user.vo.UserExcel;
+import com.vast.user.vo.UserExcelVO;
 import com.vast.user.vo.UserQueryVO;
 import com.vast.user.vo.UserUpdateVO;
 import com.vast.user.vo.UserVO;
 
 import java.util.List;
 
+/**
+ * 用户管理服务接口。
+ *
+ * @author hechenghao1998@foxmail.com
+ * @since 1.0.0
+ */
 public interface UserService {
 
+    /**
+     * 注册用户。
+     *
+     * @param userVO 用户信息
+     */
     void register(UserVO userVO);
 
     /**
@@ -25,8 +36,21 @@ public interface UserService {
      */
     void addUser(UserAddVO userAddVO);
 
+    /**
+     * 根据用户名查询用户信息（含密码密文，供内部认证使用）。
+     *
+     * @param username 用户名
+     * @return 用户信息
+     */
     UserDTO getUserByUsername(String username);
 
+    /**
+     * 分页查询所有用户（密码脱敏）。
+     *
+     * @param page 页码
+     * @param size 每页条数
+     * @return 用户分页结果
+     */
     Page<UserDO> getPageUsers(Integer page, Integer size);
 
     /**
@@ -77,12 +101,12 @@ public interface UserService {
     /**
      * 导入单个用户（Excel 解析回调使用）。
      */
-    void importOne(UserExcel userExcel);
+    void importOne(UserExcelVO userExcel);
 
     /**
      * 导出全部用户数据。
      */
-    List<UserExcel> exportUsers();
+    List<UserExcelVO> exportUsers();
 
     /**
      * 根据用户ID查询用户（供其他服务通过 Feign 调用）。

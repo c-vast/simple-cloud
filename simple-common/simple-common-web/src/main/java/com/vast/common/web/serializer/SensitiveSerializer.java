@@ -10,13 +10,25 @@ import com.vast.common.web.enums.SensitiveType;
 
 import java.io.IOException;
 
+/**
+ * 敏感字段序列化器，根据 {@link Sensitive} 注解指定的类型对字符串脱敏。
+ *
+ * @author hechenghao1998@foxmail.com
+ * @since 1.0.0
+ */
 public class SensitiveSerializer extends JsonSerializer<String> implements ContextualSerializer {
-    private SensitiveType sensitiveType;
+    private final SensitiveType sensitiveType;
 
-    // 无参构造，Jackson 初始化时需要
-    public SensitiveSerializer() {}
+    /** 无参构造，Jackson 初始化时需要 */
+    public SensitiveSerializer() {
+        this.sensitiveType = null;
+    }
 
-    // 带参构造，用于 createContextual 返回带配置的实例
+    /**
+     * 带参构造，用于 createContextual 返回带配置的实例。
+     *
+     * @param sensitiveType 脱敏类型
+     */
     public SensitiveSerializer(SensitiveType sensitiveType) {
         this.sensitiveType = sensitiveType;
     }

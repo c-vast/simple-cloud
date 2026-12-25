@@ -17,7 +17,7 @@ import java.util.Date;
 @ExcelIgnoreUnannotated
 @ColumnWidth(20)
 @HeadRowHeight(24)
-public class OperationLogExcel {
+public class OperationLogExcelVO {
 
     @ExcelProperty(value = "操作时间", index = 0)
     @DateTimeFormat("yyyy-MM-dd HH:mm:ss")

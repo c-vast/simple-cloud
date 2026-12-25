@@ -2,6 +2,7 @@ package com.vast.common.web.aspect;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.vast.common.constant.HeaderConstants;
 import com.vast.common.web.annotation.RequirePermission;
 import com.vast.common.web.enums.ResultCode;
 import com.vast.common.web.exception.BusinessException;
@@ -21,12 +22,16 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import javax.servlet.http.HttpServletRequest;
 import java.lang.reflect.Method;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
 /**
  * 接口级权限校验切面，校验网关透传的权限标识。
+ *
+ * @author hechenghao1998@foxmail.com
+ * @since 1.0.0
  */
 @Slf4j
 @Aspect
@@ -34,12 +39,18 @@ import java.util.Set;
 @Order(1)
 public class PermissionAspect {
 
-    private static final String HEADER_PERMISSIONS = "X-Permissions";
+    private static final String HEADER_PERMISSIONS = HeaderConstants.PERMISSIONS;
     private static final String SUPER_ADMIN_PERMISSION = "*:*:*";
 
     @Autowired
     private ObjectMapper objectMapper;
 
+    /**
+     * 校验当前请求是否具备目标方法要求的权限。
+     *
+     * @param joinPoint 连接点
+     * @throws BusinessException 权限不足时抛出
+     */
     @Before("@annotation(com.vast.common.web.annotation.RequirePermission) || "
             + "@within(com.vast.common.web.annotation.RequirePermission)")
     public void check(JoinPoint joinPoint) {
@@ -94,15 +105,15 @@ public class PermissionAspect {
 
     private Set<String> parsePermissions(String header) {
         if (header == null || header.isEmpty()) {
-            return new HashSet<>();
+            return Collections.emptySet();
         }
         try {
             List<String> list = objectMapper.readValue(header, new TypeReference<List<String>>() {
             });
             return new HashSet<>(list);
         } catch (Exception e) {
-            log.error("解析权限请求头失败: {}", header, e);
-            return new HashSet<>();
+            log.error("解析权限请求头失败, header={}", header, e);
+            return Collections.emptySet();
         }
     }
 }

@@ -15,6 +15,7 @@ public class EnableConverter implements Converter<Integer> {
     private static final String ENABLED = "启用";
     private static final String DISABLED = "禁用";
     private static final int ENABLED_CODE = 1;
+    private static final int DISABLED_CODE = 0;
 
     @Override
     public Class<?> supportJavaTypeKey() {
@@ -30,16 +31,16 @@ public class EnableConverter implements Converter<Integer> {
     public Integer convertToJavaData(ReadCellData<?> cellData, ExcelContentProperty contentProperty,
                                      GlobalConfiguration globalConfiguration) {
         String value = cellData.getStringValue();
-        if (value != null && value.trim().equals(ENABLED)) {
+        if (value != null && ENABLED.equals(value.trim())) {
             return ENABLED_CODE;
         }
-        return 0;
+        return DISABLED_CODE;
     }
 
     @Override
     public WriteCellData<String> convertToExcelData(Integer value, ExcelContentProperty contentProperty,
                                                     GlobalConfiguration globalConfiguration) {
-        if (value != null && value == ENABLED_CODE) {
+        if (Integer.valueOf(ENABLED_CODE).equals(value)) {
             return new WriteCellData<>(ENABLED);
         }
         return new WriteCellData<>(DISABLED);

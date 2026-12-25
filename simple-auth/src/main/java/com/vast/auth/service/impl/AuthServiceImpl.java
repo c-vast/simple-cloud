@@ -6,18 +6,28 @@ import com.vast.auth.feign.UserFeignClient;
 import com.vast.auth.service.AuthService;
 import com.vast.common.component.JwtComponent;
 import com.vast.common.util.PasswordUtils;
+import com.vast.common.web.enums.ResultCode;
 import com.vast.common.web.exception.BusinessException;
 import com.vast.common.web.result.Result;
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
 
+/**
+ * 鉴权服务实现。
+ *
+ * @author hechenghao1998@foxmail.com
+ * @since 1.0.0
+ */
 @Slf4j
 @Service
 public class AuthServiceImpl implements AuthService {
 
     private static final String CLAIM_USER_ID = "userId";
+    private static final int MAX_CREDENTIAL_LENGTH = 128;
 
     @Autowired
     private UserFeignClient userFeignClient;
@@ -27,11 +37,12 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public LoginResultDTO login(String username, String password) {
-        if (username == null || password == null) {
-            throw new BusinessException("用户名或密码为空");
+        if (!StringUtils.hasText(username) || !StringUtils.hasText(password)
+                || username.length() > MAX_CREDENTIAL_LENGTH || password.length() > MAX_CREDENTIAL_LENGTH) {
+            throw new BusinessException("用户名或密码为空或不合法");
         }
         Result<UserDTO> result = userFeignClient.getUser(username);
-        if (!result.getSuccess()) {
+        if (!Boolean.TRUE.equals(result.getSuccess())) {
             throw new BusinessException(result.getCode(), result.getMessage());
         }
         UserDTO userDTO = result.getData();
@@ -50,16 +61,16 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    public LoginResultDTO refreshToken(String accessToken, String refreshToken) {
+    public LoginResultDTO refreshToken(String refreshToken) {
+        if (!StringUtils.hasText(refreshToken)) {
+            throw new BusinessException("刷新令牌不能为空");
+        }
         Claims claims;
         try {
             claims = jwtComponent.parseRefreshToken(refreshToken);
-        } catch (Exception e) {
+        } catch (JwtException e) {
             log.warn("解析刷新令牌失败", e);
-            claims = null;
-        }
-        if (claims == null) {
-            throw new BusinessException("刷新令牌无效");
+            throw new BusinessException(ResultCode.FAILURE.getCode(), "刷新令牌无效", e);
         }
         String username = claims.getSubject();
         Long userId = claims.get(CLAIM_USER_ID, Long.class);

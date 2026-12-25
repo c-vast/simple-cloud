@@ -2,7 +2,6 @@ package com.vast.system.dto;
 
 import lombok.Data;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -15,11 +14,11 @@ public class UserPermissionDTO {
     private Long userId;
 
     /** 用户拥有的角色编码列表 */
-    private List<String> roleCodes = new ArrayList<>();
+    private List<String> roleCodes;
 
     /** 用户拥有的权限标识列表（按钮级） */
-    private List<String> permissions = new ArrayList<>();
+    private List<String> permissions;
 
     /** 用户可见的菜单树（已过滤停用的菜单） */
-    private List<SysMenuDTO> menus = new ArrayList<>();
+    private List<SysMenuDTO> menus;
 }

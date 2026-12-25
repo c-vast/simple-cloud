@@ -3,7 +3,6 @@ package com.vast.system.dto;
 import com.vast.common.base.dto.BaseDTO;
 import lombok.Data;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -18,5 +17,5 @@ public class SysDeptDTO extends BaseDTO<Long> {
     private String leader;
     private String phone;
     private Integer status;
-    private List<SysDeptDTO> children = new ArrayList<>();
+    private List<SysDeptDTO> children;
 }

@@ -43,7 +43,8 @@ public class ResponseResultHandler implements ResponseBodyAdvice<Object> {
             }
             return ResultWrapper.success(o);
         } catch (Exception e) {
-            log.error("响应结果处理异常: {}", e.getMessage(), e);
+            log.error("响应结果处理异常 uri={}, method={}, message={}",
+                    serverHttpRequest.getURI().getPath(), serverHttpRequest.getMethod(), e.getMessage(), e);
             return o;
         }
     }

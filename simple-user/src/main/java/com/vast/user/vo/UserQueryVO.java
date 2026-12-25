@@ -12,6 +12,6 @@ public class UserQueryVO {
     private String mobile;
     private String email;
     private Integer enable;
-    private Integer page = 1;
-    private Integer size = 10;
+    private Integer page;
+    private Integer size;
 }

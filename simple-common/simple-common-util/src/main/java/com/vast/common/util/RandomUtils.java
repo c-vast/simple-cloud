@@ -77,14 +77,14 @@ public final class RandomUtils {
         if (len < 1 || len > MAX_DIGIT) {
             throw new IllegalArgumentException("长度不正确，应为 1-9: " + len);
         }
-        String b = String.format("%0" + len + "d", MAX_DIGIT).replace("0", String.valueOf(MAX_DIGIT));
-        int rd = ThreadLocalRandom.current().nextInt(Integer.parseInt(b)) + 1;
-        String rdStr = String.valueOf(rd);
-        if (rdStr.length() < len) {
-            String p = String.format("%0" + len + "d", 0);
-            DecimalFormat df = new DecimalFormat(p);
-            rdStr = df.format(rd);
+        String maxRange = String.format("%0" + len + "d", MAX_DIGIT).replace("0", String.valueOf(MAX_DIGIT));
+        int randomNumber = ThreadLocalRandom.current().nextInt(Integer.parseInt(maxRange)) + 1;
+        String randomNumberStr = String.valueOf(randomNumber);
+        if (randomNumberStr.length() < len) {
+            String paddingPattern = String.format("%0" + len + "d", 0);
+            DecimalFormat decimalFormat = new DecimalFormat(paddingPattern);
+            randomNumberStr = decimalFormat.format(randomNumber);
         }
-        return rdStr;
+        return randomNumberStr;
     }
 }

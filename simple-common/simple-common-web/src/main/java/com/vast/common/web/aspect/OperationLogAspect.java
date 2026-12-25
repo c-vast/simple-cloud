@@ -1,6 +1,5 @@
 package com.vast.common.web.aspect;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vast.common.constant.HeaderConstants;
 import com.vast.common.web.annotation.OperationLog;
 import com.vast.common.web.audit.OperationLogRecord;
@@ -40,16 +39,22 @@ public class OperationLogAspect {
     /** 内部 Feign 调用标记头，携带此头的请求跳过操作审计 */
     public static final String INTERNAL_CALL_HEADER = HeaderConstants.INTERNAL_CALL;
 
+    private static final int CORE_POOL_SIZE = 1;
+    private static final int MAX_POOL_SIZE = 2;
+    private static final long KEEP_ALIVE_SECONDS = 60L;
+    private static final int QUEUE_CAPACITY = 1024;
+    private static final String AUDIT_THREAD_NAME = "operation-audit";
+    private static final String EMPTY_PLACEHOLDER = "-";
+    private static final String NULL_LITERAL = "null";
+
     private final ExecutorService executor = new ThreadPoolExecutor(
-            1, 2, 60L, TimeUnit.SECONDS, new LinkedBlockingQueue<>(1024),
+            CORE_POOL_SIZE, MAX_POOL_SIZE, KEEP_ALIVE_SECONDS, TimeUnit.SECONDS,
+            new LinkedBlockingQueue<>(QUEUE_CAPACITY),
             r -> {
-                Thread t = new Thread(r, "operation-audit");
+                Thread t = new Thread(r, AUDIT_THREAD_NAME);
                 t.setDaemon(true);
                 return t;
             }, new ThreadPoolExecutor.DiscardPolicy());
-
-    @Autowired
-    private ObjectMapper objectMapper;
 
     @Autowired(required = false)
     private ObjectProvider<OperationLogStore> logStoreProvider;
@@ -71,8 +76,8 @@ public class OperationLogAspect {
         HttpServletRequest request = null;
         try {
             request = RequestUtils.getRequest();
-        } catch (Exception ignored) {
-            // 非 Web 上下文（如单元测试）时忽略
+        } catch (IllegalStateException e) {
+            log.debug("非 Web 上下文，跳过请求信息获取", e);
         }
         // 内部 Feign 调用由调用方打标，跳过以避免重复审计
         if (request != null && Boolean.parseBoolean(request.getHeader(INTERNAL_CALL_HEADER))) {
@@ -80,13 +85,13 @@ public class OperationLogAspect {
         }
 
         OperationLogRecord record = new OperationLogRecord();
-        String operatorId = cleanNull(String.valueOf(BaseContextHandler.get("currentUserId")));
-        String operator = cleanNull(String.valueOf(BaseContextHandler.get("currentUser")));
+        String operatorId = cleanNull(String.valueOf(BaseContextHandler.get(BaseContextHandler.KEY_CURRENT_USER_ID)));
+        String operator = cleanNull(String.valueOf(BaseContextHandler.get(BaseContextHandler.KEY_CURRENT_USER)));
         record.setOperatorId(operatorId);
         record.setOperator(operator);
-        record.setUri("-");
-        record.setMethod("-");
-        record.setIp("-");
+        record.setUri(EMPTY_PLACEHOLDER);
+        record.setMethod(EMPTY_PLACEHOLDER);
+        record.setIp(EMPTY_PLACEHOLDER);
         if (request != null) {
             record.setUri(request.getRequestURI());
             record.setMethod(request.getMethod());
@@ -120,11 +125,7 @@ public class OperationLogAspect {
     }
 
     private void publish(OperationLogRecord record) {
-        try {
-            log.info("OPERATION_AUDIT {}", objectMapper.writeValueAsString(record));
-        } catch (Exception e) {
-            log.warn("输出操作审计日志失败", e);
-        }
+        log.info("OPERATION_AUDIT {}", record);
         if (logStoreProvider == null) {
             return;
         }
@@ -146,6 +147,6 @@ public class OperationLogAspect {
     }
 
     private String cleanNull(String value) {
-        return "null".equals(value) ? null : value;
+        return NULL_LITERAL.equals(value) ? null : value;
     }
 }

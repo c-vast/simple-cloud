@@ -8,6 +8,7 @@ import com.vast.common.web.audit.OperationLogQueryVO;
 import com.vast.common.web.audit.OperationLogRecord;
 import com.vast.common.web.annotation.OperationLog;
 import com.vast.common.web.annotation.RequirePermission;
+import com.vast.common.web.enums.ResultCode;
 import com.vast.common.web.result.Result;
 import com.vast.common.web.result.ResultWrapper;
 import com.vast.common.web.util.I18nUtils;
@@ -19,7 +20,7 @@ import com.vast.user.service.UserService;
 import com.vast.user.vo.ChangePasswordVO;
 import com.vast.user.vo.ResetPasswordVO;
 import com.vast.user.vo.UserAddVO;
-import com.vast.user.vo.UserExcel;
+import com.vast.user.vo.UserExcelVO;
 import com.vast.user.vo.UserQueryVO;
 import com.vast.user.vo.UserUpdateVO;
 import com.vast.user.vo.UserVO;
@@ -37,7 +38,14 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
+/**
+ * 用户管理接口控制器。
+ *
+ * @author hechenghao1998@foxmail.com
+ * @since 1.0.0
+ */
 @Slf4j
 @Tag(name = "用户管理")
 @RestController
@@ -45,6 +53,8 @@ import java.util.List;
 public class UserController {
 
     private static final String CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    private static final String EXCEL_SUFFIX = ".xlsx";
+    private static final long MAX_IMPORT_FILE_SIZE = 10L * 1024 * 1024;
 
     @Autowired
     private UserService userService;
@@ -181,17 +191,25 @@ public class UserController {
         if (file.isEmpty()) {
             throw new IllegalArgumentException("上传文件不能为空");
         }
+        String originalFilename = file.getOriginalFilename();
+        if (originalFilename == null || !originalFilename.toLowerCase(Locale.ROOT).endsWith(EXCEL_SUFFIX)) {
+            throw new IllegalArgumentException("仅支持上传 xlsx 格式文件");
+        }
+        if (file.getSize() > MAX_IMPORT_FILE_SIZE) {
+            throw new IllegalArgumentException("上传文件超过大小限制");
+        }
         UserExcelListener listener = new UserExcelListener(userService);
         try {
-            EasyExcel.read(file.getInputStream(), UserExcel.class, listener)
+            EasyExcel.read(file.getInputStream(), UserExcelVO.class, listener)
                     .sheet()
                     .doRead();
         } catch (IOException e) {
-            log.error("读取用户导入文件失败", e);
-            throw new IllegalArgumentException("读取文件失败");
+            log.error("读取用户导入文件失败, filename={}", originalFilename, e);
+            throw new IllegalArgumentException("读取文件失败", e);
         }
         if (listener.hasErrors()) {
-            return ResultWrapper.failure(1006, "部分数据导入失败：" + String.join("；", listener.getErrors()));
+            return ResultWrapper.failure(ResultCode.PARAM_ERROR.getCode(),
+                    "部分数据导入失败：" + String.join("；", listener.getErrors()));
         }
         return ResultWrapper.success("成功导入 " + listener.getSuccessCount() + " 条用户");
     }
@@ -201,9 +219,9 @@ public class UserController {
     @OperationLog(module = "用户管理", action = "导出用户")
     @GetMapping("/export")
     public void exportUsers(HttpServletResponse response) throws IOException {
-        List<UserExcel> users = userService.exportUsers();
+        List<UserExcelVO> users = userService.exportUsers();
         setExcelResponse(response, "用户数据");
-        EasyExcel.write(response.getOutputStream(), UserExcel.class)
+        EasyExcel.write(response.getOutputStream(), UserExcelVO.class)
                 .sheet("用户数据")
                 .doWrite(users);
     }
@@ -212,7 +230,7 @@ public class UserController {
     @GetMapping("/importTemplate")
     public void importTemplate(HttpServletResponse response) throws IOException {
         setExcelResponse(response, "用户导入模板");
-        EasyExcel.write(response.getOutputStream(), UserExcel.class)
+        EasyExcel.write(response.getOutputStream(), UserExcelVO.class)
                 .sheet("用户数据")
                 .doWrite(Collections.emptyList());
     }

@@ -25,11 +25,19 @@ import java.util.Map;
  * 网关全局错误处理器，将 WebFlux 错误响应（如 503/404）包装为统一的 Result 格式。
  *
  * <p>通过 {@code @Order(-2)} 覆盖 Spring Boot 默认的 DefaultErrorWebExceptionHandler（order=-1）。
+ *
+ * @author hechenghao1998@foxmail.com
+ * @since 1.0.0
  */
 @Component
-@Order(-2)
+@Order(JsonErrorWebExceptionHandler.ERROR_HANDLER_ORDER)
 public class JsonErrorWebExceptionHandler extends AbstractErrorWebExceptionHandler {
 
+    /** 错误处理器排序优先级，需高于 Spring Boot 默认处理器的 -1 */
+    public static final int ERROR_HANDLER_ORDER = -2;
+    private static final String ATTR_STATUS = "status";
+    private static final int STATUS_CLIENT_ERROR_MIN = HttpStatus.BAD_REQUEST.value();
+    private static final int STATUS_SERVER_ERROR_MIN = HttpStatus.INTERNAL_SERVER_ERROR.value();
     private static final int CODE_REMOTE_CALL_FAILED = 3001;
     private static final int CODE_PARAM_ERROR = 1006;
     private static final int CODE_SYSTEM_ERROR = 10000;
@@ -58,7 +66,7 @@ public class JsonErrorWebExceptionHandler extends AbstractErrorWebExceptionHandl
     }
 
     private int extractStatus(Map<String, Object> attributes) {
-        Object status = attributes.get("status");
+        Object status = attributes.get(ATTR_STATUS);
         if (status instanceof Number) {
             return ((Number) status).intValue();
         }
@@ -69,7 +77,7 @@ public class JsonErrorWebExceptionHandler extends AbstractErrorWebExceptionHandl
         if (httpStatus == HttpStatus.SERVICE_UNAVAILABLE.value()) {
             return CODE_REMOTE_CALL_FAILED;
         }
-        if (httpStatus >= 400 && httpStatus < 500) {
+        if (httpStatus >= STATUS_CLIENT_ERROR_MIN && httpStatus < STATUS_SERVER_ERROR_MIN) {
             return CODE_PARAM_ERROR;
         }
         return CODE_SYSTEM_ERROR;
@@ -82,7 +90,7 @@ public class JsonErrorWebExceptionHandler extends AbstractErrorWebExceptionHandl
         if (httpStatus == HttpStatus.NOT_FOUND.value()) {
             return "请求的资源不存在";
         }
-        if (httpStatus >= 400 && httpStatus < 500) {
+        if (httpStatus >= STATUS_CLIENT_ERROR_MIN && httpStatus < STATUS_SERVER_ERROR_MIN) {
             return "请求参数或路径错误";
         }
         return "系统异常，请稍后重试";

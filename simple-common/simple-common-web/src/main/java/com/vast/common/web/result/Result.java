@@ -24,6 +24,9 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @NoArgsConstructor
 public class Result<T> {
+
+    private static final String SUCCESS_MESSAGE = "success";
+
     private Boolean success;
     private Integer code;
     private String message;
@@ -31,6 +34,7 @@ public class Result<T> {
     @JsonSerialize(using = NumericLongSerializer.class)
     private Long timestamp;
 
+    /** 将 Long 型时间戳序列化为数字的自定义序列化器 */
     public static class NumericLongSerializer extends JsonSerializer<Long> {
         @Override
         public void serialize(Long value, JsonGenerator gen, SerializerProvider serializers) throws IOException {
@@ -38,39 +42,69 @@ public class Result<T> {
         }
     }
 
+    /**
+     * 根据结果码构造响应。
+     *
+     * @param resultCode 结果码
+     */
     public Result(ResultCode resultCode) {
         this.code = resultCode.getCode();
         this.message = resultCode.getMessage();
-        this.success = code == 0;
-        this.timestamp=System.currentTimeMillis();
+        this.success = ResultCode.SUCCESS.getCode().equals(this.code);
+        this.timestamp = System.currentTimeMillis();
     }
 
-    public Result(ResultCode resultCode,T data) {
+    /**
+     * 根据结果码和数据构造响应。
+     *
+     * @param resultCode 结果码
+     * @param data       响应数据
+     */
+    public Result(ResultCode resultCode, T data) {
         this.code = resultCode.getCode();
         this.message = resultCode.getMessage();
-        this.success = code == 0;
+        this.success = ResultCode.SUCCESS.getCode().equals(this.code);
         this.data = data;
-        this.timestamp=System.currentTimeMillis();
+        this.timestamp = System.currentTimeMillis();
     }
 
+    /**
+     * 根据状态码构造响应。
+     *
+     * @param code 状态码
+     */
     public Result(Integer code) {
         this.code = code;
-        this.message = "success";
-        this.success = code == 0;
-        this.timestamp=System.currentTimeMillis();
+        this.message = SUCCESS_MESSAGE;
+        this.success = ResultCode.SUCCESS.getCode().equals(this.code);
+        this.timestamp = System.currentTimeMillis();
     }
 
+    /**
+     * 根据状态码与消息构造响应。
+     *
+     * @param code    状态码
+     * @param message 响应消息
+     */
     public Result(Integer code, String message) {
-        this.success = code == 0;
+        this.success = ResultCode.SUCCESS.getCode().equals(code);
         this.code = code;
         this.message = message;
-        this.timestamp=System.currentTimeMillis();
+        this.timestamp = System.currentTimeMillis();
     }
-    public Result(Integer code, String message,T data) {
-        this.success = code == 0;
+
+    /**
+     * 根据状态码、消息与数据构造响应。
+     *
+     * @param code    状态码
+     * @param message 响应消息
+     * @param data    响应数据
+     */
+    public Result(Integer code, String message, T data) {
+        this.success = ResultCode.SUCCESS.getCode().equals(code);
         this.code = code;
         this.message = message;
         this.data = data;
-        this.timestamp=System.currentTimeMillis();
+        this.timestamp = System.currentTimeMillis();
     }
 }

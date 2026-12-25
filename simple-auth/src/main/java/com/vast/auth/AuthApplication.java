@@ -20,6 +20,6 @@ import org.springframework.context.annotation.ComponentScan;
 @SpringBootApplication(exclude = DataSourceAutoConfiguration.class)
 public class AuthApplication {
     public static void main(String[] args) {
-        SpringApplication.run(AuthApplication.class,args);
+        SpringApplication.run(AuthApplication.class, args);
     }
 }

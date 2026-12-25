@@ -21,9 +21,17 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import javax.validation.Valid;
+
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 字典管理接口控制器。
+ *
+ * @author hechenghao1998@foxmail.com
+ * @since 1.0.0
+ */
 @Tag(name = "字典管理")
 @RestController
 @RequestMapping("/sysDict")
@@ -70,7 +78,7 @@ public class SysDictController {
     @RequirePermission("system:dict:save")
     @OperationLog(module = "字典管理", action = "批量新增字典")
     @PostMapping("/batchSave")
-    public Result<Void> batchSave(@RequestBody List<SysDictVO> dictVOList) {
+    public Result<Void> batchSave(@Validated @RequestBody List<@Valid SysDictVO> dictVOList) {
         sysDictService.batchSave(dictVOList);
         return ResultWrapper.success();
     }

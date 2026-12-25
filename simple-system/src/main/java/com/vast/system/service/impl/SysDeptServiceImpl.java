@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -98,7 +99,9 @@ public class SysDeptServiceImpl implements SysDeptService {
     private void fillChildren(List<SysDeptDTO> parents, Map<Long, List<SysDeptDTO>> childrenMap) {
         for (SysDeptDTO parent : parents) {
             List<SysDeptDTO> children = childrenMap.get(parent.getId());
-            if (!CollectionUtils.isEmpty(children)) {
+            if (CollectionUtils.isEmpty(children)) {
+                parent.setChildren(Collections.emptyList());
+            } else {
                 parent.setChildren(children);
                 fillChildren(children, childrenMap);
             }

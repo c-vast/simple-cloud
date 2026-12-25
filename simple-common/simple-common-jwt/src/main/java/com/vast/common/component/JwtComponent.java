@@ -11,6 +11,12 @@ import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
 
+/**
+ * JWT 令牌生成与解析组件。
+ *
+ * @author hechenghao1998@foxmail.com
+ * @since 1.0.0
+ */
 @Component
 public class JwtComponent {
 
@@ -23,6 +29,13 @@ public class JwtComponent {
     private final long accessTokenExpirationMs;
     private final long refreshTokenExpirationMs;
 
+    /**
+     * 构造 JWT 组件。
+     *
+     * @param secret                    签名密钥
+     * @param accessTokenExpirationMs   访问令牌有效期，单位毫秒
+     * @param refreshTokenExpirationMs  刷新令牌有效期，单位毫秒
+     */
     public JwtComponent(@Value("${jwt.secret}") String secret,
                         @Value("${jwt.access-token-expiration}") long accessTokenExpirationMs,
                         @Value("${jwt.refresh-token-expiration}") long refreshTokenExpirationMs) {
@@ -31,6 +44,13 @@ public class JwtComponent {
         this.refreshTokenExpirationMs = refreshTokenExpirationMs;
     }
 
+    /**
+     * 生成访问令牌。
+     *
+     * @param userId   用户 ID
+     * @param username 用户名
+     * @return 访问令牌
+     */
     public String createAccessToken(Long userId, String username) {
         return Jwts.builder()
                 .setSubject(username)
@@ -42,6 +62,13 @@ public class JwtComponent {
                 .compact();
     }
 
+    /**
+     * 生成刷新令牌。
+     *
+     * @param userId   用户 ID
+     * @param username 用户名
+     * @return 刷新令牌
+     */
     public String createRefreshToken(Long userId, String username) {
         return Jwts.builder()
                 .setSubject(username)
@@ -53,6 +80,13 @@ public class JwtComponent {
                 .compact();
     }
 
+    /**
+     * 解析并校验访问令牌。
+     *
+     * @param token 访问令牌
+     * @return 令牌声明
+     * @throws IllegalArgumentException 令牌类型不是访问令牌时抛出
+     */
     public Claims parseAccessToken(String token) {
         Claims claims = parseToken(token);
         if (!TYPE_ACCESS.equals(claims.get(CLAIM_TYPE))) {
@@ -61,6 +95,13 @@ public class JwtComponent {
         return claims;
     }
 
+    /**
+     * 解析并校验刷新令牌。
+     *
+     * @param token 刷新令牌
+     * @return 令牌声明
+     * @throws IllegalArgumentException 令牌类型不是刷新令牌时抛出
+     */
     public Claims parseRefreshToken(String token) {
         Claims claims = parseToken(token);
         if (!TYPE_REFRESH.equals(claims.get(CLAIM_TYPE))) {

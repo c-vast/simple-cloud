@@ -3,7 +3,6 @@ package com.vast.system.dto;
 import com.vast.common.base.dto.BaseDTO;
 import lombok.Data;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -22,5 +21,5 @@ public class SysMenuDTO extends BaseDTO<Long> {
     private Integer sortNo;
     private Integer hidden;
     private Integer status;
-    private List<SysMenuDTO> children = new ArrayList<>();
+    private List<SysMenuDTO> children;
 }

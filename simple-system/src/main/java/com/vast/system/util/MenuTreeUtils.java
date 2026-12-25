@@ -4,6 +4,7 @@ import com.vast.system.dto.SysMenuDTO;
 import org.springframework.util.CollectionUtils;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -43,7 +44,9 @@ public final class MenuTreeUtils {
     private static void fillChildren(List<SysMenuDTO> parents, Map<Long, List<SysMenuDTO>> childrenMap) {
         for (SysMenuDTO parent : parents) {
             List<SysMenuDTO> children = childrenMap.get(parent.getId());
-            if (!CollectionUtils.isEmpty(children)) {
+            if (CollectionUtils.isEmpty(children)) {
+                parent.setChildren(Collections.emptyList());
+            } else {
                 parent.setChildren(children);
                 fillChildren(children, childrenMap);
             }

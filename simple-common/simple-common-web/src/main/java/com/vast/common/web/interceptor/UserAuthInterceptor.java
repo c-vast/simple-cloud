@@ -1,6 +1,7 @@
 package com.vast.common.web.interceptor;
 
 import cn.hutool.core.util.StrUtil;
+import com.vast.common.constant.HeaderConstants;
 import com.vast.common.web.context.BaseContextHandler;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -26,13 +27,13 @@ public class UserAuthInterceptor implements HandlerInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
-        String userId = request.getHeader("X-User-Id");
-        String username = request.getHeader("X-Username");
+        String userId = request.getHeader(HeaderConstants.USER_ID);
+        String username = request.getHeader(HeaderConstants.USERNAME);
         if (!StrUtil.isEmpty(userId)) {
-            BaseContextHandler.set("currentUserId",userId);
+            BaseContextHandler.set(BaseContextHandler.KEY_CURRENT_USER_ID, userId);
         }
         if (!StrUtil.isEmpty(username)) {
-            BaseContextHandler.set("currentUser",username);
+            BaseContextHandler.set(BaseContextHandler.KEY_CURRENT_USER, username);
         }
         return HandlerInterceptor.super.preHandle(request, response, handler);
     }

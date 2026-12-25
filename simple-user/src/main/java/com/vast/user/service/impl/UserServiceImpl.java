@@ -5,9 +5,11 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.vast.common.redis.component.RedisOperator;
 import com.vast.common.util.PasswordUtils;
+import com.vast.common.util.RandomUtils;
 import com.vast.common.web.audit.OperationLogQueryVO;
 import com.vast.common.web.audit.OperationLogRecord;
 import com.vast.common.web.context.BaseContextHandler;
+import com.vast.common.web.enums.ResultCode;
 import com.vast.common.web.exception.BusinessException;
 import com.vast.common.web.result.Result;
 import com.vast.user.dto.UserDTO;
@@ -21,10 +23,11 @@ import com.vast.user.vo.ChangePasswordVO;
 import com.vast.user.vo.ResetPasswordVO;
 import com.vast.user.vo.UserAddVO;
 import com.vast.user.vo.UserRoleAssignVO;
-import com.vast.user.vo.UserExcel;
+import com.vast.user.vo.UserExcelVO;
 import com.vast.user.vo.UserQueryVO;
 import com.vast.user.vo.UserUpdateVO;
 import com.vast.user.vo.UserVO;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -40,16 +43,26 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+/**
+ * 用户服务实现。
+ *
+ * @author hechenghao1998@foxmail.com
+ * @since 1.0.0
+ */
+@Slf4j
 @Service
 public class UserServiceImpl implements UserService {
 
     private static final String CACHE_KEY_USERNAME = "user:username";
     private static final String CACHE_KEY_USER_ID = "user:id";
-    private static final String CONTEXT_CURRENT_USER_ID = "currentUserId";
     private static final int ENABLE_NORMAL = 1;
-    private static final int INSERT_SUCCESS = 1;
-    private static final String DEFAULT_IMPORT_PASSWORD = "123456";
     private static final int ENABLE_DISABLED = 0;
+    private static final int INSERT_SUCCESS = 1;
+    private static final int DEFAULT_PAGE_NO = 1;
+    private static final int DEFAULT_PAGE_SIZE = 10;
+    private static final int MAX_PAGE_SIZE = 100;
+    private static final String USERNAME_SEPARATOR = ",";
+    private static final int IMPORT_PASSWORD_LENGTH = 12;
 
     @Autowired
     private UserMapper userMapper;
@@ -66,6 +79,10 @@ public class UserServiceImpl implements UserService {
     /** 受保护账号（逗号分隔），禁止删除/禁用，默认保护内置超管账号 admin */
     @Value("${user.protected-usernames:admin}")
     private String protectedUsernames;
+
+    /** 导入用户时使用的初始密码，未配置时随机生成，禁止硬编码弱口令 */
+    @Value("${user.default-import-password:}")
+    private String defaultImportPassword;
 
     @Transactional(rollbackFor = Exception.class)
     @Override
@@ -136,7 +153,7 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public Page<UserDO> getPageUsers(Integer page, Integer size) {
-        Page<UserDO> pages = new Page<>(page, size);
+        Page<UserDO> pages = new Page<>(normalizePageNo(page), normalizePageSize(size));
         Page<UserDO> result = userMapper.selectPage(pages, new LambdaQueryWrapper<UserDO>());
         // 分页列表属于展示场景，密码脱敏
         result.getRecords().forEach(userDO -> userDO.setPassword(null));
@@ -145,9 +162,7 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public Page<UserDetailDTO> listUsers(UserQueryVO queryVO) {
-        int page = queryVO.getPage() == null || queryVO.getPage() < 1 ? 1 : queryVO.getPage();
-        int size = queryVO.getSize() == null || queryVO.getSize() < 1 ? 10 : queryVO.getSize();
-        Page<UserDO> pages = new Page<>(page, size);
+        Page<UserDO> pages = new Page<>(normalizePageNo(queryVO.getPage()), normalizePageSize(queryVO.getSize()));
 
         LambdaQueryWrapper<UserDO> wrapper = new LambdaQueryWrapper<UserDO>()
                 .like(StringUtils.hasText(queryVO.getUsername()), UserDO::getUsername, queryVO.getUsername())
@@ -257,6 +272,7 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void updateEnable(Long id, Integer enable) {
+        assertValidEnable(enable);
         UserDO userDO = userMapper.selectById(id);
         if (userDO == null) {
             throw new BusinessException("用户不存在");
@@ -274,6 +290,7 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void batchUpdateEnable(List<Long> ids, Integer enable) {
+        assertValidEnable(enable);
         if (ids == null || ids.isEmpty()) {
             return;
         }
@@ -292,7 +309,7 @@ public class UserServiceImpl implements UserService {
 
     @Transactional(rollbackFor = Exception.class)
     @Override
-    public void importOne(UserExcel userExcel) {
+    public void importOne(UserExcelVO userExcel) {
         if (userExcel == null || !StringUtils.hasText(userExcel.getUsername())) {
             throw new BusinessException("用户名不能为空");
         }
@@ -305,8 +322,15 @@ public class UserServiceImpl implements UserService {
         userDO.setEmail(userExcel.getEmail());
         userDO.setMobile(userExcel.getMobile());
         userDO.setEnable(userExcel.getEnable() == null ? ENABLE_NORMAL : userExcel.getEnable());
-        String rawPassword = StringUtils.hasText(userExcel.getPassword())
-                ? userExcel.getPassword() : DEFAULT_IMPORT_PASSWORD;
+        String rawPassword;
+        if (StringUtils.hasText(userExcel.getPassword())) {
+            rawPassword = userExcel.getPassword();
+        } else if (StringUtils.hasText(defaultImportPassword)) {
+            rawPassword = defaultImportPassword;
+        } else {
+            rawPassword = RandomUtils.randomString(IMPORT_PASSWORD_LENGTH, RandomUtils.MODE_MIXED);
+            log.warn("导入用户未配置初始密码，已为 username={} 随机生成初始密码", userExcel.getUsername());
+        }
         userDO.setPassword(PasswordUtils.encode(rawPassword));
 
         if (userMapper.insert(userDO) != INSERT_SUCCESS) {
@@ -317,11 +341,11 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public List<UserExcel> exportUsers() {
+    public List<UserExcelVO> exportUsers() {
         List<UserDO> userDOList = userMapper.selectList(null);
-        List<UserExcel> result = new ArrayList<>(userDOList.size());
+        List<UserExcelVO> result = new ArrayList<>(userDOList.size());
         for (UserDO userDO : userDOList) {
-            UserExcel userExcel = new UserExcel();
+            UserExcelVO userExcel = new UserExcelVO();
             BeanUtils.copyProperties(userDO, userExcel);
             // 密码属于敏感信息，不导出
             userExcel.setPassword(null);
@@ -363,6 +387,17 @@ public class UserServiceImpl implements UserService {
         return operationLogFeignClient.listInternal(queryVO);
     }
 
+    private int normalizePageNo(Integer page) {
+        return page == null || page < DEFAULT_PAGE_NO ? DEFAULT_PAGE_NO : page;
+    }
+
+    private int normalizePageSize(Integer size) {
+        if (size == null || size < 1) {
+            return DEFAULT_PAGE_SIZE;
+        }
+        return Math.min(size, MAX_PAGE_SIZE);
+    }
+
     private void checkUnique(String username, String mobile, String email, Long excludeId) {
         LambdaQueryWrapper<UserDO> wrapper = new LambdaQueryWrapper<UserDO>()
                 .and(w -> w.eq(StringUtils.hasText(username), UserDO::getUsername, username)
@@ -376,15 +411,21 @@ public class UserServiceImpl implements UserService {
         }
     }
 
+    private void assertValidEnable(Integer enable) {
+        if (!Integer.valueOf(ENABLE_NORMAL).equals(enable) && !Integer.valueOf(ENABLE_DISABLED).equals(enable)) {
+            throw new BusinessException("用户状态值不合法，仅支持 0（禁用）或 1（启用）");
+        }
+    }
+
     private Long getCurrentUserId() {
-        Object currentUserId = BaseContextHandler.get(CONTEXT_CURRENT_USER_ID);
+        Object currentUserId = BaseContextHandler.get(BaseContextHandler.KEY_CURRENT_USER_ID);
         if (currentUserId == null || !StringUtils.hasText(currentUserId.toString())) {
             throw new BusinessException("未获取到登录用户");
         }
         try {
             return Long.valueOf(currentUserId.toString());
         } catch (NumberFormatException e) {
-            throw new BusinessException("登录用户标识无效");
+            throw new BusinessException(ResultCode.PARAM_ERROR.getCode(), "登录用户标识无效", e);
         }
     }
 
@@ -408,21 +449,22 @@ public class UserServiceImpl implements UserService {
     }
 
     private Long getCurrentUserIdOrNull() {
-        Object currentUserId = BaseContextHandler.get(CONTEXT_CURRENT_USER_ID);
+        Object currentUserId = BaseContextHandler.get(BaseContextHandler.KEY_CURRENT_USER_ID);
         if (currentUserId == null || !StringUtils.hasText(currentUserId.toString())) {
             return null;
         }
         try {
             return Long.valueOf(currentUserId.toString());
         } catch (NumberFormatException e) {
+            log.warn("登录用户标识不是合法数字, currentUserId={}", currentUserId, e);
             return null;
         }
     }
 
     private Set<String> parseProtectedUsernames() {
-        Set<String> result = new HashSet<>();
+        Set<String> result = new HashSet<>(16);
         if (StringUtils.hasText(protectedUsernames)) {
-            for (String name : protectedUsernames.split(",")) {
+            for (String name : protectedUsernames.split(USERNAME_SEPARATOR)) {
                 if (StringUtils.hasText(name)) {
                     result.add(name.trim());
                 }

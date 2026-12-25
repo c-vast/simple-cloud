@@ -2,6 +2,12 @@ package com.vast.common.web.enums;
 
 import java.util.function.Function;
 
+/**
+ * 敏感信息脱敏类型枚举。
+ *
+ * @author hechenghao1998@foxmail.com
+ * @since 1.0.0
+ */
 public enum SensitiveType {
     /** 手机号：138****1234 */
     PHONE(phone -> phone.replaceAll("(\\d{3})\\d{4}(\\d{4})", "$1****$2")),
@@ -24,6 +30,12 @@ public enum SensitiveType {
         this.maskFunction = maskFunction;
     }
 
+    /**
+     * 按当前脱敏类型对字符串打码。
+     *
+     * @param value 原始字符串
+     * @return 脱敏后的字符串，入参为 null 时返回 null
+     */
     public String mask(String value) {
         return value == null ? null : maskFunction.apply(value);
     }

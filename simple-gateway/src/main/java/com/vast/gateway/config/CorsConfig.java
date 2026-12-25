@@ -1,5 +1,6 @@
 package com.vast.gateway.config;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.cors.CorsConfiguration;
@@ -9,34 +10,43 @@ import org.springframework.web.util.pattern.PathPatternParser;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 
+/**
+ * 网关跨域配置，允许的前端来源通过配置项 cors.allowed-origins 指定。
+ *
+ * @author hechenghao1998@foxmail.com
+ * @since 1.0.0
+ */
 @Configuration
 public class CorsConfig {
+
+    private static final String ALL_ORIGINS = "*";
+    private static final String ALL_PATHS = "/**";
+    private static final long CORS_MAX_AGE_SECONDS = 3600L;
+    private static final List<String> ALLOWED_METHODS = Collections.unmodifiableList(
+            Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "HEAD"));
+
+    @Value("${cors.allowed-origins:*}")
+    private List<String> allowedOrigins;
+
+    /**
+     * 创建跨域过滤器；仅当来源为明确白名单时才允许携带凭证。
+     *
+     * @return 跨域过滤器
+     */
     @Bean
     public CorsWebFilter corsWebFilter() {
         CorsConfiguration config = new CorsConfiguration();
-
-        // 允许的前端地址，生产环境建议改成具体域名
-        config.setAllowedOriginPatterns(Collections.singletonList("*"));
-
-        // 允许的请求方法
-        config.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "HEAD"));
-
-        // 允许的请求头
-        config.setAllowedHeaders(Collections.singletonList("*"));
-
-        // 是否允许携带 Cookie
-        config.setAllowCredentials(true);
-
-        // 预检请求缓存时间，单位秒
-        config.setMaxAge(3600L);
-
-        // 暴露给前端的响应头，例如需要读取 Authorization 时加上
-        // config.setExposedHeaders(Arrays.asList("Authorization"));
+        boolean allowAllOrigins = allowedOrigins.contains(ALL_ORIGINS);
+        config.setAllowedOriginPatterns(allowAllOrigins ? Collections.singletonList(ALL_ORIGINS) : allowedOrigins);
+        config.setAllowedMethods(ALLOWED_METHODS);
+        config.setAllowedHeaders(Collections.singletonList(ALL_ORIGINS));
+        config.setAllowCredentials(!allowAllOrigins);
+        config.setMaxAge(CORS_MAX_AGE_SECONDS);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource(new PathPatternParser());
-        source.registerCorsConfiguration("/**", config);
-
+        source.registerCorsConfiguration(ALL_PATHS, config);
         return new CorsWebFilter(source);
     }
 }

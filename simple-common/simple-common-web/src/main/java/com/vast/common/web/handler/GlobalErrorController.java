@@ -27,8 +27,10 @@ import javax.servlet.http.HttpServletRequest;
 @RestController
 public class GlobalErrorController implements ErrorController {
 
-    private static final int STATUS_NOT_FOUND = 404;
-    private static final int STATUS_METHOD_NOT_ALLOWED = 405;
+    private static final int STATUS_NOT_FOUND = HttpStatus.NOT_FOUND.value();
+    private static final int STATUS_METHOD_NOT_ALLOWED = HttpStatus.METHOD_NOT_ALLOWED.value();
+    private static final int STATUS_CLIENT_ERROR_MIN = HttpStatus.BAD_REQUEST.value();
+    private static final int STATUS_SERVER_ERROR_MIN = HttpStatus.INTERNAL_SERVER_ERROR.value();
 
     @RequestMapping("${server.error.path:${error.path:/error}}")
     public ResponseEntity<Result<Void>> handleError(HttpServletRequest request) {
@@ -49,7 +51,7 @@ public class GlobalErrorController implements ErrorController {
         if (status == STATUS_METHOD_NOT_ALLOWED) {
             return ResultCode.METHOD_NOT_ALLOWED;
         }
-        if (status >= 400 && status < 500) {
+        if (status >= STATUS_CLIENT_ERROR_MIN && status < STATUS_SERVER_ERROR_MIN) {
             return ResultCode.PARAM_ERROR;
         }
         return ResultCode.SYSTEM_ERROR;

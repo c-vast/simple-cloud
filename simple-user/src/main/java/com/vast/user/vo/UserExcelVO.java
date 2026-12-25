@@ -19,7 +19,7 @@ import java.util.Date;
 @ExcelIgnoreUnannotated
 @ColumnWidth(20)
 @HeadRowHeight(24)
-public class UserExcel {
+public class UserExcelVO {
 
     @ExcelProperty(value = "用户名", index = 0)
     private String username;

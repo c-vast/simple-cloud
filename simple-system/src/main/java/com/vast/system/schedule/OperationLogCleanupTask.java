@@ -29,7 +29,7 @@ public class OperationLogCleanupTask {
                 log.info("清理过期操作审计日志 {} 条，保留天数={}", deleted, retentionDays);
             }
         } catch (Exception e) {
-            log.error("清理过期操作审计日志失败", e);
+            log.error("清理过期操作审计日志失败, retentionDays={}", retentionDays, e);
         }
     }
 }

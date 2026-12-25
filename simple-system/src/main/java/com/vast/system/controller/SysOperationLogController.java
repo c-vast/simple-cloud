@@ -10,7 +10,7 @@ import com.vast.common.web.audit.OperationLogRecord;
 import com.vast.common.web.result.Result;
 import com.vast.common.web.result.ResultWrapper;
 import com.vast.system.service.SysOperationLogService;
-import com.vast.system.vo.OperationLogExcel;
+import com.vast.system.vo.OperationLogExcelVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
@@ -68,12 +68,12 @@ public class SysOperationLogController {
     @OperationLog(module = "操作日志", action = "导出操作日志")
     @GetMapping("/export")
     public void export(OperationLogQueryVO queryVO, HttpServletResponse response) throws IOException {
-        List<OperationLogExcel> logs = operationLogService.exportOperationLogs(queryVO);
+        List<OperationLogExcelVO> logs = operationLogService.exportOperationLogs(queryVO);
         response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         String fileName = URLEncoder.encode("操作审计日志", StandardCharsets.UTF_8.name()).replaceAll("\\+", "%20");
         response.setHeader("Content-Disposition", "attachment;filename*=utf-8''" + fileName + ".xlsx");
-        EasyExcel.write(response.getOutputStream(), OperationLogExcel.class)
+        EasyExcel.write(response.getOutputStream(), OperationLogExcelVO.class)
                 .sheet("操作审计日志")
                 .doWrite(logs);
     }

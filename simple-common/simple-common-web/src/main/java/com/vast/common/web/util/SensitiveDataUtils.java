@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.multipart.MultipartFile;
 
 import javax.servlet.http.HttpServletRequest;
@@ -16,22 +17,34 @@ import java.util.Map;
 
 /**
  * 日志脱敏工具：将方法参数/响应序列化为 JSON，并对密码、令牌等敏感字段打码。
+ *
+ * @author hechenghao1998@foxmail.com
+ * @since 1.0.0
  */
+@Slf4j
 public final class SensitiveDataUtils {
 
     private static final String MASK = "******";
+    private static final String EMPTY_ARRAY = "[]";
+    private static final String NULL_LITERAL = "null";
+    private static final String UNSERIALIZABLE_PLACEHOLDER = "[unserializable]";
     private static final String[] SENSITIVE_FIELDS = {"password", "pwd", "token", "secret", "credential"};
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     private SensitiveDataUtils() {
     }
 
-    /** 将参数数组序列化为脱敏后的 JSON 数组字符串 */
+    /**
+     * 将参数数组序列化为脱敏后的 JSON 数组字符串。
+     *
+     * @param args 方法参数数组
+     * @return 脱敏后的 JSON 字符串
+     */
     public static String serializeArgs(Object[] args) {
         if (args == null || args.length == 0) {
-            return "[]";
+            return EMPTY_ARRAY;
         }
-        List<JsonNode> nodes = new ArrayList<>();
+        List<JsonNode> nodes = new ArrayList<>(args.length);
         for (Object arg : args) {
             if (arg == null || isSkipType(arg)) {
                 continue;
@@ -39,21 +52,28 @@ public final class SensitiveDataUtils {
             try {
                 nodes.add(maskSensitive(OBJECT_MAPPER.valueToTree(arg)));
             } catch (Exception e) {
-                nodes.add(OBJECT_MAPPER.getNodeFactory().textNode(String.valueOf(arg)));
+                log.warn("日志参数序列化失败，已使用占位符代替", e);
+                nodes.add(OBJECT_MAPPER.getNodeFactory().textNode(UNSERIALIZABLE_PLACEHOLDER));
             }
         }
         return writeAsString(nodes);
     }
 
-    /** 对单个返回值序列化并脱敏 */
+    /**
+     * 对单个返回值序列化并脱敏。
+     *
+     * @param result 方法返回值
+     * @return 脱敏后的 JSON 字符串
+     */
     public static String serializeResult(Object result) {
         if (result == null || isSkipType(result)) {
-            return "null";
+            return NULL_LITERAL;
         }
         try {
             return writeAsString(maskSensitive(OBJECT_MAPPER.valueToTree(result)));
         } catch (Exception e) {
-            return String.valueOf(result);
+            log.warn("日志结果序列化失败，已使用占位符代替", e);
+            return UNSERIALIZABLE_PLACEHOLDER;
         }
     }
 
@@ -61,7 +81,8 @@ public final class SensitiveDataUtils {
         try {
             return OBJECT_MAPPER.writeValueAsString(nodes);
         } catch (Exception e) {
-            return "[]";
+            log.warn("日志参数数组序列化失败", e);
+            return EMPTY_ARRAY;
         }
     }
 
@@ -69,7 +90,8 @@ public final class SensitiveDataUtils {
         try {
             return OBJECT_MAPPER.writeValueAsString(node);
         } catch (Exception e) {
-            return "null";
+            log.warn("日志结果节点序列化失败", e);
+            return NULL_LITERAL;
         }
     }
 

@@ -33,6 +33,8 @@ public class SysDictServiceImpl implements SysDictService {
     private static final long DICT_CACHE_SECONDS = 3600L;
     /** 空字典类型哨兵值，防止缓存穿透 */
     private static final String EMPTY_MARKER = "__EMPTY__";
+    /** 空字典类型哨兵值对应的缓存值 */
+    private static final String EMPTY_MARKER_VALUE = "1";
 
     @Autowired
     private SysDictMapper sysDictMapper;
@@ -133,7 +135,7 @@ public class SysDictServiceImpl implements SysDictService {
         if (CollectionUtils.isEmpty(dictVOList)) {
             return;
         }
-        Set<String> affectedTypes = new HashSet<>();
+        Set<String> affectedTypes = new HashSet<>(dictVOList.size());
         for (SysDictVO dictVO : dictVOList) {
             checkCodeUnique(dictVO.getDictType(), dictVO.getDictCode(), null);
             SysDictDO dictDO = new SysDictDO();
@@ -186,7 +188,7 @@ public class SysDictServiceImpl implements SysDictService {
 
         Map<Object, Object> dictMap = new LinkedHashMap<>();
         if (CollectionUtils.isEmpty(list)) {
-            dictMap.put(EMPTY_MARKER, "1");
+            dictMap.put(EMPTY_MARKER, EMPTY_MARKER_VALUE);
         } else {
             for (SysDictDO dict : list) {
                 dictMap.put(dict.getDictCode(), dict.getDictName());

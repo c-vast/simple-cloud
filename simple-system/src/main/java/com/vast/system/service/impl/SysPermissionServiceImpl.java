@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -41,6 +42,9 @@ public class SysPermissionServiceImpl implements SysPermissionService {
     public UserPermissionDTO getUserPermissions(Long userId) {
         UserPermissionDTO result = new UserPermissionDTO();
         result.setUserId(userId);
+        result.setRoleCodes(Collections.emptyList());
+        result.setPermissions(Collections.emptyList());
+        result.setMenus(Collections.emptyList());
 
         // 1. 查询用户持有的角色ID
         List<SysUserRoleDO> userRoles = userRoleMapper.selectList(

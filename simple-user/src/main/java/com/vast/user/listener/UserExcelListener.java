@@ -4,7 +4,7 @@ import com.alibaba.excel.context.AnalysisContext;
 import com.alibaba.excel.event.AnalysisEventListener;
 import com.vast.common.web.exception.BusinessException;
 import com.vast.user.service.UserService;
-import com.vast.user.vo.UserExcel;
+import com.vast.user.vo.UserExcelVO;
 import lombok.extern.slf4j.Slf4j;
 
 import java.util.ArrayList;
@@ -14,7 +14,7 @@ import java.util.List;
  * 用户 Excel 导入监听器，逐条入库，单行失败不影响其他行。
  */
 @Slf4j
-public class UserExcelListener extends AnalysisEventListener<UserExcel> {
+public class UserExcelListener extends AnalysisEventListener<UserExcelVO> {
 
     private final UserService userService;
     private final List<String> errors = new ArrayList<>();
@@ -25,7 +25,7 @@ public class UserExcelListener extends AnalysisEventListener<UserExcel> {
     }
 
     @Override
-    public void invoke(UserExcel data, AnalysisContext context) {
+    public void invoke(UserExcelVO data, AnalysisContext context) {
         int rowNum = context.readRowHolder().getRowIndex() + 1;
         try {
             userService.importOne(data);

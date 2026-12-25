@@ -70,7 +70,7 @@ public class PermissionCacheInvalidator {
     private Set<Long> listUserIdsByRoleId(Long roleId) {
         List<SysUserRoleDO> relations = userRoleMapper.selectList(
                 new LambdaQueryWrapper<SysUserRoleDO>().eq(SysUserRoleDO::getRoleId, roleId));
-        Set<Long> userIds = new HashSet<>();
+        Set<Long> userIds = new HashSet<>(relations.size());
         for (SysUserRoleDO relation : relations) {
             userIds.add(relation.getUserId());
         }
