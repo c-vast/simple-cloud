@@ -13,4 +13,6 @@ public class UserDO extends BaseLogicDO<Long,UserDO> {
     private String email;
     private String mobile;
     private Integer enable;
+    /** 所属部门ID */
+    private Long deptId;
 }

@@ -16,10 +16,12 @@ import com.vast.user.dto.UserDTO;
 import com.vast.user.dto.UserDetailDTO;
 import com.vast.user.entity.UserDO;
 import com.vast.user.feign.OperationLogFeignClient;
+import com.vast.user.feign.SysDeptFeignClient;
 import com.vast.user.feign.SysRoleFeignClient;
 import com.vast.user.mapper.UserMapper;
 import com.vast.user.service.UserService;
 import com.vast.user.vo.ChangePasswordVO;
+import com.vast.user.vo.DeptRoleAssignVO;
 import com.vast.user.vo.ResetPasswordVO;
 import com.vast.user.vo.UserAddVO;
 import com.vast.user.vo.UserRoleAssignVO;
@@ -74,6 +76,9 @@ public class UserServiceImpl implements UserService {
     private SysRoleFeignClient sysRoleFeignClient;
 
     @Autowired
+    private SysDeptFeignClient sysDeptFeignClient;
+
+    @Autowired
     private RedisOperator redisOperator;
 
     /** 受保护账号（逗号分隔），禁止删除/禁用，默认保护内置超管账号 admin */
@@ -106,6 +111,17 @@ public class UserServiceImpl implements UserService {
             throw new BusinessException("分配用户角色失败"
                     + (result == null || result.getMessage() == null ? "" : "：" + result.getMessage()));
         }
+        // 指定部门时，为所选角色追加角色-部门数据权限关联（不覆盖角色已有部门）
+        if (userAddVO.getDeptId() != null) {
+            DeptRoleAssignVO deptAssignVO = new DeptRoleAssignVO();
+            deptAssignVO.setRoleIds(userAddVO.getRoleIds());
+            deptAssignVO.setDeptId(userAddVO.getDeptId());
+            Result<Void> deptResult = sysRoleFeignClient.assignDeptsToRole(deptAssignVO);
+            if (deptResult == null || !Boolean.TRUE.equals(deptResult.getSuccess())) {
+                throw new BusinessException("分配角色部门失败"
+                        + (deptResult == null || deptResult.getMessage() == null ? "" : "：" + deptResult.getMessage()));
+            }
+        }
     }
 
     private UserDO createUser(UserVO userVO) {
@@ -117,6 +133,7 @@ public class UserServiceImpl implements UserService {
 
         UserDO userDO = new UserDO();
         BeanUtils.copyProperties(userVO, userDO);
+        assertDeptExists(userDO.getDeptId());
         // 密码加密存储（DB 与 Redis 缓存均保存密文）
         userDO.setPassword(PasswordUtils.encode(userVO.getPassword()));
         userDO.setEnable(ENABLE_NORMAL);
@@ -164,15 +181,7 @@ public class UserServiceImpl implements UserService {
     public Page<UserDetailDTO> listUsers(UserQueryVO queryVO) {
         Page<UserDO> pages = new Page<>(normalizePageNo(queryVO.getPage()), normalizePageSize(queryVO.getSize()));
 
-        LambdaQueryWrapper<UserDO> wrapper = new LambdaQueryWrapper<UserDO>()
-                .like(StringUtils.hasText(queryVO.getUsername()), UserDO::getUsername, queryVO.getUsername())
-                .like(StringUtils.hasText(queryVO.getNickname()), UserDO::getNickname, queryVO.getNickname())
-                .like(StringUtils.hasText(queryVO.getMobile()), UserDO::getMobile, queryVO.getMobile())
-                .like(StringUtils.hasText(queryVO.getEmail()), UserDO::getEmail, queryVO.getEmail())
-                .eq(queryVO.getEnable() != null, UserDO::getEnable, queryVO.getEnable())
-                .orderByAsc(UserDO::getId);
-
-        Page<UserDO> result = userMapper.selectPage(pages, wrapper);
+        Page<UserDO> result = userMapper.selectPage(pages, buildUserQueryWrapper(queryVO));
         Page<UserDetailDTO> dtoPage = new Page<>(result.getCurrent(), result.getSize(), result.getTotal());
         dtoPage.setRecords(result.getRecords().stream()
                 .map(this::convertToDetail)
@@ -229,6 +238,7 @@ public class UserServiceImpl implements UserService {
             throw new BusinessException("用户不存在");
         }
         checkUnique(null, userUpdateVO.getMobile(), userUpdateVO.getEmail(), userUpdateVO.getId());
+        assertDeptExists(userUpdateVO.getDeptId());
 
         UserDO userDO = new UserDO();
         BeanUtils.copyProperties(userUpdateVO, userDO);
@@ -315,8 +325,10 @@ public class UserServiceImpl implements UserService {
         }
 
         checkUnique(userExcel.getUsername(), userExcel.getMobile(), userExcel.getEmail(), null);
+        assertDeptExists(userExcel.getDeptId());
 
         UserDO userDO = new UserDO();
+        userDO.setDeptId(userExcel.getDeptId());
         userDO.setUsername(userExcel.getUsername());
         userDO.setNickname(userExcel.getNickname());
         userDO.setEmail(userExcel.getEmail());
@@ -341,8 +353,8 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public List<UserExcelVO> exportUsers() {
-        List<UserDO> userDOList = userMapper.selectList(null);
+    public List<UserExcelVO> exportUsers(UserQueryVO queryVO) {
+        List<UserDO> userDOList = userMapper.selectList(buildUserQueryWrapper(queryVO));
         List<UserExcelVO> result = new ArrayList<>(userDOList.size());
         for (UserDO userDO : userDOList) {
             UserExcelVO userExcel = new UserExcelVO();
@@ -352,6 +364,24 @@ public class UserServiceImpl implements UserService {
             result.add(userExcel);
         }
         return result;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void clearDeptId(Long deptId) {
+        if (deptId == null) {
+            return;
+        }
+        List<UserDO> userDOList = userMapper.selectList(
+                new LambdaQueryWrapper<UserDO>().eq(UserDO::getDeptId, deptId));
+        for (UserDO userDO : userDOList) {
+            evictUserCache(userDO);
+            userDO.setDeptId(null);
+            if (userMapper.updateById(userDO) != INSERT_SUCCESS) {
+                throw new BusinessException("清理用户部门关联失败");
+            }
+            refreshUserCache(userDO);
+        }
     }
 
     @Override
@@ -385,6 +415,28 @@ public class UserServiceImpl implements UserService {
     @Override
     public Page<OperationLogRecord> listOperationLogs(OperationLogQueryVO queryVO) {
         return operationLogFeignClient.listInternal(queryVO);
+    }
+
+    private LambdaQueryWrapper<UserDO> buildUserQueryWrapper(UserQueryVO queryVO) {
+        UserQueryVO condition = queryVO == null ? new UserQueryVO() : queryVO;
+        return new LambdaQueryWrapper<UserDO>()
+                .like(StringUtils.hasText(condition.getUsername()), UserDO::getUsername, condition.getUsername())
+                .like(StringUtils.hasText(condition.getNickname()), UserDO::getNickname, condition.getNickname())
+                .like(StringUtils.hasText(condition.getMobile()), UserDO::getMobile, condition.getMobile())
+                .like(StringUtils.hasText(condition.getEmail()), UserDO::getEmail, condition.getEmail())
+                .eq(condition.getEnable() != null, UserDO::getEnable, condition.getEnable())
+                .eq(condition.getDeptId() != null, UserDO::getDeptId, condition.getDeptId())
+                .orderByAsc(UserDO::getId);
+    }
+
+    private void assertDeptExists(Long deptId) {
+        if (deptId == null) {
+            return;
+        }
+        List<Long> existingIds = sysDeptFeignClient.listExistingIds(Collections.singletonList(deptId));
+        if (CollectionUtils.isEmpty(existingIds)) {
+            throw new BusinessException("部门不存在");
+        }
     }
 
     private int normalizePageNo(Integer page) {

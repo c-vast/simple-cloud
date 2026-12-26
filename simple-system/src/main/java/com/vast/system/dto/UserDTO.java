@@ -16,4 +16,5 @@ public class UserDTO implements Serializable {
     private String email;
     private String mobile;
     private Integer enable;
+    private Long deptId;
 }

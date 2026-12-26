@@ -14,4 +14,5 @@ public class UserDTO extends BaseDTO<Long> {
     private String email;
     @Sensitive(type = SensitiveType.PHONE)
     private String mobile;
+    private Long deptId;
 }

@@ -1,6 +1,7 @@
 package com.vast.user.feign;
 
 import com.vast.common.web.result.Result;
+import com.vast.user.vo.DeptRoleAssignVO;
 import com.vast.user.vo.UserRoleAssignVO;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -14,4 +15,7 @@ public interface SysRoleFeignClient {
 
     @PostMapping("/assignRolesToUser")
     Result<Void> assignRolesToUser(@RequestBody UserRoleAssignVO assignVO);
+
+    @PostMapping("/assignDeptsToRole")
+    Result<Void> assignDeptsToRole(@RequestBody DeptRoleAssignVO assignVO);
 }

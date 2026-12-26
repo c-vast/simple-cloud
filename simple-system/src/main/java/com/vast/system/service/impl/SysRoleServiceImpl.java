@@ -5,16 +5,19 @@ import com.vast.common.web.exception.BusinessException;
 import com.vast.system.component.PermissionCacheInvalidator;
 import com.vast.system.dto.SysRoleDTO;
 import com.vast.system.dto.UserDTO;
+import com.vast.system.entity.SysDeptDO;
 import com.vast.system.entity.SysRoleDO;
 import com.vast.system.entity.SysRoleDeptDO;
 import com.vast.system.entity.SysRoleMenuDO;
 import com.vast.system.entity.SysUserRoleDO;
 import com.vast.system.feign.UserFeignClient;
+import com.vast.system.mapper.SysDeptMapper;
 import com.vast.system.mapper.SysRoleDeptMapper;
 import com.vast.system.mapper.SysRoleMapper;
 import com.vast.system.mapper.SysRoleMenuMapper;
 import com.vast.system.mapper.SysUserRoleMapper;
 import com.vast.system.service.SysRoleService;
+import com.vast.system.vo.DeptRoleAssignVO;
 import com.vast.system.vo.RoleAssignVO;
 import com.vast.system.vo.SysRoleVO;
 import com.vast.system.vo.UserRoleAssignVO;
@@ -45,6 +48,8 @@ public class SysRoleServiceImpl implements SysRoleService {
     private SysRoleMenuMapper roleMenuMapper;
     @Autowired
     private SysRoleDeptMapper roleDeptMapper;
+    @Autowired
+    private SysDeptMapper deptMapper;
     @Autowired
     private UserFeignClient userFeignClient;
     @Autowired
@@ -148,18 +153,12 @@ public class SysRoleServiceImpl implements SysRoleService {
         if (CollectionUtils.isEmpty(roleIds)) {
             return;
         }
-        List<Long> distinctRoleIds = roleIds.stream()
-                .filter(Objects::nonNull)
-                .distinct()
-                .collect(Collectors.toList());
+        List<Long> distinctRoleIds = normalizeIds(roleIds);
         if (distinctRoleIds.isEmpty()) {
             return;
         }
         // 校验角色存在，避免写入无效关联
-        List<SysRoleDO> roles = roleMapper.selectBatchIds(distinctRoleIds);
-        if (roles.size() != distinctRoleIds.size()) {
-            throw new BusinessException("角色不存在");
-        }
+        assertRoleExists(distinctRoleIds);
         Set<Long> existingRoleIds = userRoleMapper.selectList(
                         new LambdaQueryWrapper<SysUserRoleDO>().eq(SysUserRoleDO::getUserId, userId))
                 .stream()
@@ -197,8 +196,14 @@ public class SysRoleServiceImpl implements SysRoleService {
     @Transactional(rollbackFor = Exception.class)
     public void assignDepts(RoleAssignVO assignVO) {
         Long roleId = assignVO.getRoleId();
+        if (roleId == null) {
+            throw new BusinessException("角色ID不能为空");
+        }
+        assertRoleExists(Collections.singletonList(roleId));
+        List<Long> distinctDeptIds = normalizeIds(assignVO.getDeptIds());
+        assertDeptExists(distinctDeptIds);
         roleDeptMapper.delete(new LambdaQueryWrapper<SysRoleDeptDO>().eq(SysRoleDeptDO::getRoleId, roleId));
-        insertRoleDepts(roleId, assignVO.getDeptIds());
+        insertRoleDepts(roleId, distinctDeptIds);
         cacheInvalidator.invalidateByRoleId(roleId, null);
     }
 
@@ -209,12 +214,62 @@ public class SysRoleServiceImpl implements SysRoleService {
         return relations.stream().map(SysRoleDeptDO::getDeptId).collect(Collectors.toList());
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void assignDeptsToRole(DeptRoleAssignVO assignVO) {
+        List<Long> distinctRoleIds = normalizeIds(assignVO.getRoleIds());
+        Long deptId = assignVO.getDeptId();
+        if (distinctRoleIds.isEmpty() || deptId == null) {
+            return;
+        }
+        assertRoleExists(distinctRoleIds);
+        assertDeptExists(Collections.singletonList(deptId));
+        for (Long roleId : distinctRoleIds) {
+            long count = roleDeptMapper.selectCount(
+                    new LambdaQueryWrapper<SysRoleDeptDO>()
+                            .eq(SysRoleDeptDO::getRoleId, roleId)
+                            .eq(SysRoleDeptDO::getDeptId, deptId));
+            if (count == 0) {
+                SysRoleDeptDO relation = new SysRoleDeptDO();
+                relation.setRoleId(roleId);
+                relation.setDeptId(deptId);
+                roleDeptMapper.insert(relation);
+            }
+        }
+        cacheInvalidator.invalidateByRoleIds(distinctRoleIds);
+    }
+
     private void checkCodeUnique(String roleCode, Long excludeId) {
         LambdaQueryWrapper<SysRoleDO> wrapper = new LambdaQueryWrapper<SysRoleDO>()
                 .eq(SysRoleDO::getRoleCode, roleCode)
                 .ne(excludeId != null, SysRoleDO::getId, excludeId);
         if (roleMapper.selectCount(wrapper) > 0) {
             throw new BusinessException("角色编码已存在");
+        }
+    }
+
+    private List<Long> normalizeIds(List<Long> ids) {
+        if (CollectionUtils.isEmpty(ids)) {
+            return Collections.emptyList();
+        }
+        return ids.stream().filter(Objects::nonNull).distinct().collect(Collectors.toList());
+    }
+
+    private void assertRoleExists(List<Long> roleIds) {
+        if (CollectionUtils.isEmpty(roleIds)) {
+            return;
+        }
+        if (roleMapper.selectBatchIds(roleIds).size() != roleIds.size()) {
+            throw new BusinessException("角色不存在");
+        }
+    }
+
+    private void assertDeptExists(List<Long> deptIds) {
+        if (CollectionUtils.isEmpty(deptIds)) {
+            return;
+        }
+        if (deptMapper.selectBatchIds(deptIds).size() != deptIds.size()) {
+            throw new BusinessException("部门不存在");
         }
     }
 

@@ -48,4 +48,12 @@ public interface SysDeptService {
      * @return 部门树
      */
     List<SysDeptDTO> listTree();
+
+    /**
+     * 查询指定ID列表中实际存在的部门ID（供其他服务校验用户所属部门）。
+     *
+     * @param ids 部门ID列表
+     * @return 存在的部门ID列表
+     */
+    List<Long> listExistingIds(List<Long> ids);
 }

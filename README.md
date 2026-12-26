@@ -26,6 +26,7 @@ Simple Cloud 是一个轻量级微服务脚手架，采用 Maven 多模块结构
 | Spring Cloud Gateway | API 网关 |
 | OpenFeign | 服务间调用 |
 | MyBatis-Plus | ORM 框架 |
+| Druid | 数据库连接池与 SQL 监控 |
 | MySQL | 关系型数据库 |
 | Redis | 缓存 |
 | JWT | Token 认证 |

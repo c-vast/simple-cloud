@@ -32,7 +32,7 @@ public interface UserService {
     void register(UserVO userVO);
 
     /**
-     * 后台添加用户（仿照注册流程，并同步建立用户-角色关联）。
+     * 后台添加用户（同步建立用户-部门、用户-角色及角色-部门关联）。
      */
     void addUser(UserAddVO userAddVO);
 
@@ -104,9 +104,14 @@ public interface UserService {
     void importOne(UserExcelVO userExcel);
 
     /**
-     * 导出全部用户数据。
+     * 按与用户列表一致的条件导出用户数据（不分页，密码脱敏）。
      */
-    List<UserExcelVO> exportUsers();
+    List<UserExcelVO> exportUsers(UserQueryVO queryVO);
+
+    /**
+     * 清理指定部门的用户归属关联（供部门删除时内部调用）。
+     */
+    void clearDeptId(Long deptId);
 
     /**
      * 根据用户ID查询用户（供其他服务通过 Feign 调用）。

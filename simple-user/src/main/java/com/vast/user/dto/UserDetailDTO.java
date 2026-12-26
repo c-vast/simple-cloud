@@ -15,6 +15,7 @@ public class UserDetailDTO extends BaseDTO<Long> {
     private String email;
     private String mobile;
     private Integer enable;
+    private Long deptId;
     private Date createTime;
     private Date updateTime;
 }

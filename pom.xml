@@ -28,6 +28,7 @@
 
         <mysql-connector-java.version>8.0.11</mysql-connector-java.version>
         <mybatis-plus-boot-starter.version>3.5.7</mybatis-plus-boot-starter.version>
+        <druid.version>1.2.20</druid.version>
         <knife4j.version>4.4.0</knife4j.version>
         <easyexcel.version>3.3.4</easyexcel.version>
     </properties>
@@ -83,6 +84,12 @@
                 <groupId>com.baomidou</groupId>
                 <artifactId>mybatis-plus-boot-starter</artifactId>
                 <version>${mybatis-plus-boot-starter.version}</version>
+            </dependency>
+            <!-- Druid 数据库连接池 -->
+            <dependency>
+                <groupId>com.alibaba</groupId>
+                <artifactId>druid-spring-boot-starter</artifactId>
+                <version>${druid.version}</version>
             </dependency>
             <!-- 微服务端使用 -->
             <dependency>

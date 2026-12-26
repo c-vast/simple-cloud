@@ -6,6 +6,7 @@ import com.vast.common.annotation.valid.InsertValid;
 import com.vast.common.annotation.valid.UpdateValid;
 import com.vast.common.web.audit.OperationLogQueryVO;
 import com.vast.common.web.audit.OperationLogRecord;
+import com.vast.common.web.annotation.DisableOperationLog;
 import com.vast.common.web.annotation.OperationLog;
 import com.vast.common.web.annotation.RequirePermission;
 import com.vast.common.web.enums.ResultCode;
@@ -67,7 +68,7 @@ public class UserController {
         return ResultWrapper.success(I18nUtils.msg("registered.successfully"));
     }
 
-    @Operation(summary = "添加用户（含用户-角色关联）")
+    @Operation(summary = "添加用户（含用户-部门、用户-角色及角色-部门关联）")
     @RequirePermission("system:user:save")
     @OperationLog(module = "用户管理", action = "添加用户")
     @PostMapping({"/add", "/save"})
@@ -214,16 +215,24 @@ public class UserController {
         return ResultWrapper.success("成功导入 " + listener.getSuccessCount() + " 条用户");
     }
 
-    @Operation(summary = "导出用户")
+    @Operation(summary = "导出用户（与用户列表一致的查询条件）")
     @RequirePermission("system:user:export")
     @OperationLog(module = "用户管理", action = "导出用户")
     @GetMapping("/export")
-    public void exportUsers(HttpServletResponse response) throws IOException {
-        List<UserExcelVO> users = userService.exportUsers();
+    public void exportUsers(UserQueryVO queryVO, HttpServletResponse response) throws IOException {
+        List<UserExcelVO> users = userService.exportUsers(queryVO);
         setExcelResponse(response, "用户数据");
         EasyExcel.write(response.getOutputStream(), UserExcelVO.class)
                 .sheet("用户数据")
                 .doWrite(users);
+    }
+
+    @Operation(summary = "清理指定部门的用户归属关联（内部服务调用）")
+    @DisableOperationLog
+    @PostMapping("/clearDept")
+    public Result<Void> clearDept(@RequestParam Long deptId) {
+        userService.clearDeptId(deptId);
+        return ResultWrapper.success();
     }
 
     @Operation(summary = "下载用户导入模板")

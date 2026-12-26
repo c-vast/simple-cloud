@@ -1,5 +1,8 @@
 package com.vast.system.feign.fallback;
 
+import com.vast.common.web.enums.ResultCode;
+import com.vast.common.web.result.Result;
+import com.vast.common.web.result.ResultWrapper;
 import com.vast.system.dto.UserDTO;
 import com.vast.system.feign.UserFeignClient;
 import lombok.extern.slf4j.Slf4j;
@@ -29,6 +32,12 @@ public class UserFeignFallbackFactory implements FallbackFactory<UserFeignClient
             public List<UserDTO> listUsersByIds(List<Long> ids) {
                 log.error("调用用户服务失败(降级), ids={}", ids, cause);
                 return new ArrayList<>();
+            }
+
+            @Override
+            public Result<Void> clearDept(Long deptId) {
+                log.error("调用用户服务清理部门关联失败(降级), deptId={}", deptId, cause);
+                return ResultWrapper.failure(ResultCode.REMOTE_CALL_FAILED, "调用用户服务清理部门关联失败");
             }
         };
     }

@@ -9,6 +9,7 @@ import com.vast.common.web.result.ResultWrapper;
 import com.vast.system.dto.SysRoleDTO;
 import com.vast.system.dto.UserDTO;
 import com.vast.system.service.SysRoleService;
+import com.vast.system.vo.DeptRoleAssignVO;
 import com.vast.system.vo.RoleAssignVO;
 import com.vast.system.vo.SysRoleVO;
 import com.vast.system.vo.UserRoleAssignVO;
@@ -118,5 +119,13 @@ public class SysRoleController {
     @GetMapping("/listDeptIdsByRoleId")
     public List<Long> listDeptIdsByRoleId(@RequestParam Long roleId) {
         return roleService.listDeptIdsByRoleId(roleId);
+    }
+
+    @Operation(summary = "按角色追加部门关联（内部服务调用）")
+    @DisableOperationLog
+    @PostMapping("/assignDeptsToRole")
+    public Result<Void> assignDeptsToRole(@RequestBody DeptRoleAssignVO assignVO) {
+        roleService.assignDeptsToRole(assignVO);
+        return ResultWrapper.success();
     }
 }

@@ -2,6 +2,7 @@ package com.vast.system.controller;
 
 import com.vast.common.annotation.valid.InsertValid;
 import com.vast.common.annotation.valid.UpdateValid;
+import com.vast.common.web.annotation.DisableOperationLog;
 import com.vast.common.web.annotation.OperationLog;
 import com.vast.common.web.result.Result;
 import com.vast.common.web.result.ResultWrapper;
@@ -58,5 +59,12 @@ public class SysDeptController {
     @GetMapping("/listTree")
     public List<SysDeptDTO> listTree() {
         return deptService.listTree();
+    }
+
+    @Operation(summary = "查询指定ID中存在的部门ID（内部服务调用）")
+    @DisableOperationLog
+    @GetMapping("/listExistingIds")
+    public List<Long> listExistingIds(@RequestParam List<Long> ids) {
+        return deptService.listExistingIds(ids);
     }
 }

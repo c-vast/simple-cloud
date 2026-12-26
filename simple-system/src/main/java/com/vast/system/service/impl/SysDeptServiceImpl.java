@@ -1,10 +1,13 @@
 package com.vast.system.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.vast.common.web.enums.ResultCode;
 import com.vast.common.web.exception.BusinessException;
+import com.vast.common.web.result.Result;
 import com.vast.system.dto.SysDeptDTO;
 import com.vast.system.entity.SysDeptDO;
 import com.vast.system.entity.SysRoleDeptDO;
+import com.vast.system.feign.UserFeignClient;
 import com.vast.system.mapper.SysDeptMapper;
 import com.vast.system.mapper.SysRoleDeptMapper;
 import com.vast.system.service.SysDeptService;
@@ -19,6 +22,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 @Service
@@ -32,6 +36,8 @@ public class SysDeptServiceImpl implements SysDeptService {
     private SysDeptMapper deptMapper;
     @Autowired
     private SysRoleDeptMapper roleDeptMapper;
+    @Autowired
+    private UserFeignClient userFeignClient;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -72,6 +78,13 @@ public class SysDeptServiceImpl implements SysDeptService {
         }
         deptMapper.deleteById(id);
         roleDeptMapper.delete(new LambdaQueryWrapper<SysRoleDeptDO>().eq(SysRoleDeptDO::getDeptId, id));
+        // 同步清理用户-部门关联，避免用户归属已删除部门
+        Result<Void> result = userFeignClient.clearDept(id);
+        if (result == null || !Boolean.TRUE.equals(result.getSuccess())) {
+            throw new BusinessException(ResultCode.REMOTE_CALL_FAILED.getCode(),
+                    "清理用户部门关联失败"
+                            + (result == null || result.getMessage() == null ? "" : "：" + result.getMessage()));
+        }
     }
 
     @Override
@@ -86,6 +99,20 @@ public class SysDeptServiceImpl implements SysDeptService {
                 new LambdaQueryWrapper<SysDeptDO>().orderByAsc(SysDeptDO::getSortNo));
         List<SysDeptDTO> all = deptDOList.stream().map(this::convert).collect(Collectors.toList());
         return buildTree(all);
+    }
+
+    @Override
+    public List<Long> listExistingIds(List<Long> ids) {
+        if (CollectionUtils.isEmpty(ids)) {
+            return Collections.emptyList();
+        }
+        List<Long> distinctIds = ids.stream().filter(Objects::nonNull).distinct().collect(Collectors.toList());
+        if (distinctIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+        return deptMapper.selectBatchIds(distinctIds).stream()
+                .map(SysDeptDO::getId)
+                .collect(Collectors.toList());
     }
 
     private List<SysDeptDTO> buildTree(List<SysDeptDTO> all) {

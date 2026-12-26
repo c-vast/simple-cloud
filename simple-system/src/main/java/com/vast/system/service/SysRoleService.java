@@ -2,6 +2,7 @@ package com.vast.system.service;
 
 import com.vast.system.dto.SysRoleDTO;
 import com.vast.system.dto.UserDTO;
+import com.vast.system.vo.DeptRoleAssignVO;
 import com.vast.system.vo.RoleAssignVO;
 import com.vast.system.vo.SysRoleVO;
 import com.vast.system.vo.UserRoleAssignVO;
@@ -111,4 +112,11 @@ public interface SysRoleService {
      * @return 部门 ID 列表
      */
     List<Long> listDeptIdsByRoleId(Long roleId);
+
+    /**
+     * 按角色追加部门数据权限关联（内部服务调用，不清除角色已有部门）。
+     *
+     * @param assignVO 角色与部门关联信息
+     */
+    void assignDeptsToRole(DeptRoleAssignVO assignVO);
 }

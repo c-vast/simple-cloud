@@ -42,6 +42,20 @@ public class PermissionCacheInvalidator {
     }
 
     /**
+     * 批量失效指定角色关联的所有用户权限缓存。
+     */
+    public void invalidateByRoleIds(Collection<Long> roleIds) {
+        if (CollectionUtils.isEmpty(roleIds)) {
+            return;
+        }
+        Set<Long> userIds = new HashSet<>();
+        for (Long roleId : roleIds) {
+            userIds.addAll(listUserIdsByRoleId(roleId));
+        }
+        invalidateUsers(userIds);
+    }
+
+    /**
      * 清空全部权限缓存。用于菜单/按钮本身变更（影响面广，难以精确定位用户）场景。
      */
     public void invalidateAll() {

@@ -22,4 +22,7 @@ public class UserUpdateVO extends BaseVO<Long> {
     private String mobile;
 
     private Integer enable;
+
+    /** 所属部门ID */
+    private Long deptId;
 }

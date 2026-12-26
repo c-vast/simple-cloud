@@ -43,4 +43,7 @@ public class UserExcelVO {
     /** 导入时的密码，不导出 */
     @ExcelProperty(value = "密码（导入时可填，留空使用默认密码）", index = 6)
     private String password;
+
+    @ExcelProperty(value = "部门ID", index = 7)
+    private Long deptId;
 }
