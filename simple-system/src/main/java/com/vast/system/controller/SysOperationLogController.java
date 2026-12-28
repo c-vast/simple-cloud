@@ -7,10 +7,14 @@ import com.vast.common.web.annotation.OperationLog;
 import com.vast.common.web.annotation.RequirePermission;
 import com.vast.common.web.audit.OperationLogQueryVO;
 import com.vast.common.web.audit.OperationLogRecord;
+import com.vast.common.web.exception.BusinessException;
 import com.vast.common.web.result.Result;
 import com.vast.common.web.result.ResultWrapper;
+import com.vast.system.elasticsearch.OperationLogSearchService;
 import com.vast.system.service.SysOperationLogService;
 import com.vast.system.vo.OperationLogExcelVO;
+import com.vast.system.vo.OperationLogSearchResultVO;
+import com.vast.system.vo.OperationLogSearchVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
@@ -37,6 +41,9 @@ public class SysOperationLogController {
     @Autowired
     private SysOperationLogService operationLogService;
 
+    @Autowired(required = false)
+    private OperationLogSearchService operationLogSearchService;
+
     @Operation(summary = "上报审计日志（内部服务调用）")
     @DisableOperationLog
     @PostMapping("/report")
@@ -61,6 +68,31 @@ public class SysOperationLogController {
     @PostMapping("/listInternal")
     public Page<OperationLogRecord> listInternal(@RequestBody OperationLogQueryVO queryVO) {
         return operationLogService.listOperationLogs(queryVO);
+    }
+
+    /**
+     * 全文检索接口，经网关 /api/systems/sysOperationLog/search 访问，示例：
+     * ?keyword=删除用户&page=1&size=10&module=用户管理&success=false&startTime=2026-01-01 00:00:00
+     */
+    @Operation(summary = "Elasticsearch 全文检索操作审计日志",
+            description = "关键词匹配操作人/模块/动作/URI/参数/错误原因，可与结构化条件组合筛选并返回高亮片段")
+    @RequirePermission("system:operationLog:list")
+    @GetMapping("/search")
+    public Page<OperationLogSearchResultVO> search(OperationLogSearchVO queryVO) {
+        if (operationLogSearchService == null) {
+            throw new BusinessException("Elasticsearch 全文检索未启用");
+        }
+        return operationLogSearchService.search(queryVO);
+    }
+
+    @Operation(summary = "同步历史操作审计日志到 Elasticsearch", description = "按保留天数将 MySQL 历史日志批量写入索引")
+    @RequirePermission("system:operationLog:list")
+    @PostMapping("/sync")
+    public Result<Integer> sync(@RequestParam(defaultValue = "90") int days) {
+        if (operationLogSearchService == null) {
+            throw new BusinessException("Elasticsearch 全文检索未启用");
+        }
+        return ResultWrapper.success(operationLogSearchService.syncFromDatabase(days));
     }
 
     @Operation(summary = "导出操作审计日志", description = "按查询条件导出，最多 10000 条")

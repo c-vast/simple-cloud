@@ -95,6 +95,30 @@ spring:
     redis:
       time-to-live: 3600000
       cache-null-values: false
+  elasticsearch:
+    rest:
+      uris: http://127.0.0.1:9200
+      # 如 ES 开启安全认证，配置 username/password
+      # username: elastic
+      # password: elastic
+      connection-timeout: 3s
+      read-timeout: 10s
+
+# 审计日志配置（含 ES 全文检索）
+audit:
+  log:
+    retention-days: 90
+    clean-cron: 0 0 3 * * ?
+    elasticsearch:
+      enabled: true
+      index: simple_sys_operation_log
+      shards: 1
+      replicas: 0
+      # 分词器：安装 IK 插件(elasticsearch-analysis-ik-7.17.15)后可改为 ik_max_word
+      analyzer: standard
+      sync-historical-days: 90
+      sync-batch-size: 500
+
 mybatis-plus:
   configuration:
     log-impl: org.apache.ibatis.logging.stdout.StdOutImpl

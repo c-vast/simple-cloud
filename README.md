@@ -33,6 +33,7 @@ Simple Cloud 是一个轻量级微服务脚手架，采用 Maven 多模块结构
 | Sentinel | 限流与熔断降级 |
 | Knife4j | OpenAPI3 接口文档与网关聚合 |
 | EasyExcel | Excel 导入导出 |
+| Elasticsearch | 系统操作审计日志全文检索（7.17.15） |
 | Hutool | 通用工具库 |
 
 > 具体版本以项目实际 `pom.xml` 为准。
@@ -107,3 +108,64 @@ simple-user/
 ```
 
 `simple-gateway` 基于 WebFlux，包结构侧重网关能力：`filter/`（鉴权、权限、国际化、内部调用头处理）、`config/`（跨域、Jackson）、`handler/`（统一异常）、`client/` 与 `cache/`（权限数据获取与缓存）、`result/`（响应封装）。
+
+## 系统日志全文检索（Elasticsearch）
+
+### 版本对应关系
+
+| 组件 | 版本 | 说明 |
+|---|---|---|
+| Elasticsearch 服务端 | **7.17.15** | 与 Spring Boot 2.7.18 托管版本一致，兼容 7.17.x 系列 |
+| `spring-boot-starter-data-elasticsearch` | 2.7.18 | 由 Spring Boot BOM 管理 |
+| `spring-data-elasticsearch` | 4.4.18 | Spring Data BOM 2021.2.18 |
+| `elasticsearch-rest-high-level-client` | 7.17.15 | Java High Level REST Client |
+| IK 分词插件（可选） | `elasticsearch-analysis-ik-7.17.15` | 中文分词，版本需与 ES 服务端完全一致 |
+
+> Spring Boot 2.7 / Spring Data Elasticsearch 4.4 使用 High Level REST Client，不支持 Elasticsearch 8.x；如要升级到 ES 8.x，需升级至 Spring Boot 3.x / Spring Data Elasticsearch 5.x。
+
+### 工作方式
+
+- MySQL `simple_sys.t_sys_operation_log` 仍为审计日志主存储；新增、内部上报日志落库后异步/同步写入 ES 索引 `simple_sys_operation_log`（ES 异常仅告警，不影响落库）。
+- 定时清理过期日志时同步删除 ES 中对应时间之前的文档。
+- 启动时自动创建索引与字段映射；ES 未就绪不阻断启动，可通过同步接口重试。
+- 全文检索覆盖 `operator`、`module`、`action`、`uri`、`params`、`error`、`ip`、`method`，支持高亮片段、结构化条件组合筛选与分页。
+
+### 配置（`simple-system/src/main/resources/application.yml`）
+
+```yaml
+spring:
+  elasticsearch:
+    rest:
+      uris: http://127.0.0.1:9200
+      # username: elastic
+      # password: elastic
+
+audit:
+  log:
+    retention-days: 90
+    elasticsearch:
+      enabled: true
+      index: simple_sys_operation_log
+      shards: 1
+      replicas: 0
+      analyzer: standard   # 安装 IK 插件后改为 ik_max_word
+      sync-historical-days: 90
+      sync-batch-size: 500
+```
+
+### 接口
+
+- `GET /api/systems/sysOperationLog/search?keyword=删除用户&page=1&size=10&module=用户管理&success=false&startTime=2026-01-01 00:00:00&sortBy=time`
+  - `sortBy=time`（默认，按操作时间倒序）或 `sortBy=score`（按相关度倒序）
+  - 返回 MyBatis-Plus `Page`，每条记录额外包含 `highlights` 与 `score`
+- `POST /api/systems/sysOperationLog/sync?days=90`：从 MySQL 批量同步近 N 天历史日志到 ES（返回同步条数）
+
+### 启用中文分词
+
+默认 `analyzer: standard` 无需额外插件即可运行。如需按中文词语检索，安装与服务端同版本的 IK 插件后重启 ES 与 `simple-system`：
+
+```bash
+bin/elasticsearch-plugin install https://github.com/medcl/elasticsearch-analysis-ik/releases/download/v7.17.15/elasticsearch-analysis-ik-7.17.15.zip
+```
+
+并将 `audit.log.elasticsearch.analyzer` 改为 `ik_max_word`，然后调用 `/sysOperationLog/sync` 重建历史索引。

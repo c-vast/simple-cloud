@@ -31,6 +31,8 @@
         <druid.version>1.2.20</druid.version>
         <knife4j.version>4.4.0</knife4j.version>
         <easyexcel.version>3.3.4</easyexcel.version>
+        <!-- Elasticsearch 7.17.15：与 Spring Boot 2.7.18 / Spring Data Elasticsearch 4.4.18 匹配 -->
+        <elasticsearch.version>7.17.15</elasticsearch.version>
     </properties>
 
 <!--    <parent>-->
@@ -110,6 +112,23 @@
                 <groupId>com.alibaba</groupId>
                 <artifactId>easyexcel</artifactId>
                 <version>${easyexcel.version}</version>
+            </dependency>
+
+            <!-- Elasticsearch 7.17.x（High Level REST Client，Spring Data Elasticsearch 4.4.x） -->
+            <dependency>
+                <groupId>org.elasticsearch</groupId>
+                <artifactId>elasticsearch</artifactId>
+                <version>${elasticsearch.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.elasticsearch.client</groupId>
+                <artifactId>elasticsearch-rest-client</artifactId>
+                <version>${elasticsearch.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.elasticsearch.client</groupId>
+                <artifactId>elasticsearch-rest-high-level-client</artifactId>
+                <version>${elasticsearch.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

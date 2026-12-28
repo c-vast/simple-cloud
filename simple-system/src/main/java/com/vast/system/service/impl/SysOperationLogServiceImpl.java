@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.vast.common.web.audit.OperationLogQueryVO;
 import com.vast.common.web.audit.OperationLogRecord;
+import com.vast.system.elasticsearch.OperationLogSearchService;
 import com.vast.system.entity.SysOperationLogDO;
 import com.vast.system.mapper.SysOperationLogMapper;
 import com.vast.system.service.SysOperationLogService;
@@ -17,6 +18,7 @@ import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Date;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -38,6 +40,10 @@ public class SysOperationLogServiceImpl implements SysOperationLogService {
     @Autowired
     private SysOperationLogMapper operationLogMapper;
 
+    /** Elasticsearch 全文检索服务；关闭 ES 或未启用时为空，仅保留数据库查询能力 */
+    @Autowired(required = false)
+    private OperationLogSearchService operationLogSearchService;
+
     @Override
     public void save(OperationLogRecord record) {
         if (record == null) {
@@ -54,6 +60,13 @@ public class SysOperationLogServiceImpl implements SysOperationLogService {
             }
         }
         operationLogMapper.insert(logDO);
+        if (operationLogSearchService != null && logDO.getId() != null) {
+            OperationLogRecord indexRecord = new OperationLogRecord();
+            BeanUtils.copyProperties(record, indexRecord);
+            indexRecord.setId(logDO.getId());
+            indexRecord.setOperatorId(logDO.getOperatorId() == null ? null : String.valueOf(logDO.getOperatorId()));
+            operationLogSearchService.index(indexRecord);
+        }
     }
 
     @Override
@@ -114,7 +127,12 @@ public class SysOperationLogServiceImpl implements SysOperationLogService {
         }
         Calendar calendar = Calendar.getInstance();
         calendar.add(Calendar.DAY_OF_YEAR, -retentionDays);
-        return operationLogMapper.delete(new QueryWrapper<SysOperationLogDO>()
-                .lt("create_time", calendar.getTime()));
+        Date cutoff = calendar.getTime();
+        int deleted = operationLogMapper.delete(new QueryWrapper<SysOperationLogDO>()
+                .lt("create_time", cutoff));
+        if (operationLogSearchService != null) {
+            operationLogSearchService.deleteBefore(cutoff);
+        }
+        return deleted;
     }
 }

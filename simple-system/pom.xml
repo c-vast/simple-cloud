@@ -102,6 +102,12 @@
             <artifactId>easyexcel</artifactId>
         </dependency>
 
+        <!-- Elasticsearch：系统审计日志全文检索（ES 7.17.15） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-elasticsearch</artifactId>
+        </dependency>
+
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
