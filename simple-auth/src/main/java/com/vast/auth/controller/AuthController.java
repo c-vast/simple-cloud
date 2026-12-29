@@ -2,6 +2,7 @@ package com.vast.auth.controller;
 
 import com.vast.auth.dto.LoginResultDTO;
 import com.vast.auth.service.AuthService;
+import com.vast.common.web.annotation.OperationLog;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +33,7 @@ public class AuthController {
      * @return 登录令牌结果
      */
     @Operation(summary = "登录")
+    @OperationLog(module = "鉴权管理", action = "登录", sensitiveArgs = {1})
     @PostMapping("/login")
     public LoginResultDTO login(@RequestParam String username, @RequestParam String password) {
         return authService.login(username, password);

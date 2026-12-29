@@ -10,10 +10,12 @@ import org.springframework.web.multipart.MultipartFile;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 日志脱敏工具：将方法参数/响应序列化为 JSON，并对密码、令牌等敏感字段打码。
@@ -41,16 +43,38 @@ public final class SensitiveDataUtils {
      * @return 脱敏后的 JSON 字符串
      */
     public static String serializeArgs(Object[] args) {
+        return serializeArgs(args, null);
+    }
+
+    /**
+     * 将参数数组序列化为脱敏后的 JSON 数组字符串，并整体脱敏指定下标的位置参数。
+     *
+     * @param args              方法参数数组
+     * @param sensitiveArgIndex 需要整体脱敏的参数下标（从 0 开始），可为 null
+     * @return 脱敏后的 JSON 字符串
+     */
+    public static String serializeArgs(Object[] args, int[] sensitiveArgIndex) {
         if (args == null || args.length == 0) {
             return EMPTY_ARRAY;
         }
+        Set<Integer> maskedIndexes = new HashSet<>();
+        if (sensitiveArgIndex != null) {
+            for (int index : sensitiveArgIndex) {
+                maskedIndexes.add(index);
+            }
+        }
         List<JsonNode> nodes = new ArrayList<>(args.length);
-        for (Object arg : args) {
+        for (int i = 0; i < args.length; i++) {
+            Object arg = args[i];
             if (arg == null || isSkipType(arg)) {
                 continue;
             }
             try {
-                nodes.add(maskSensitive(OBJECT_MAPPER.valueToTree(arg)));
+                if (maskedIndexes.contains(i)) {
+                    nodes.add(OBJECT_MAPPER.getNodeFactory().textNode(MASK));
+                } else {
+                    nodes.add(maskSensitive(OBJECT_MAPPER.valueToTree(arg)));
+                }
             } catch (Exception e) {
                 log.warn("日志参数序列化失败，已使用占位符代替", e);
                 nodes.add(OBJECT_MAPPER.getNodeFactory().textNode(UNSERIALIZABLE_PLACEHOLDER));

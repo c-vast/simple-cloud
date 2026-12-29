@@ -20,4 +20,10 @@ public @interface OperationLog {
 
     /** 操作动作，如 "修改密码"、"删除用户" */
     String action() default "";
+
+    /**
+     * 需要整体脱敏的方法参数下标（从 0 开始）。
+     * 用于登录密码等以独立字符串参数传入、无法通过字段名识别敏感字段的场景。
+     */
+    int[] sensitiveArgs() default {};
 }

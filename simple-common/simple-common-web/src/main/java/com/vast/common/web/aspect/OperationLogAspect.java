@@ -99,7 +99,7 @@ public class OperationLogAspect {
         }
         record.setModule(annotation.module());
         record.setAction(annotation.action());
-        record.setParams(SensitiveDataUtils.serializeArgs(joinPoint.getArgs()));
+        record.setParams(SensitiveDataUtils.serializeArgs(joinPoint.getArgs(), annotation.sensitiveArgs()));
 
         long start = System.currentTimeMillis();
         boolean success = true;
