@@ -59,6 +59,12 @@ public class OperationLogSearchServiceImpl implements OperationLogSearchService 
             "operator", "module", "action", "uri", "params", "error"
     };
 
+    /** ES 高亮占位标签：避免使用 html encoder 将 "/" 转义为 &#x2F; */
+    private static final String HIGHLIGHT_PRE_TAG = "[[HL_START]]";
+    private static final String HIGHLIGHT_POST_TAG = "[[HL_END]]";
+    private static final String RESULT_PRE_TAG = "<em>";
+    private static final String RESULT_POST_TAG = "</em>";
+
     private static final int DEFAULT_PAGE_NO = 1;
     private static final int DEFAULT_PAGE_SIZE = 10;
     private static final int MAX_PAGE_SIZE = 200;
@@ -208,15 +214,20 @@ public class OperationLogSearchServiceImpl implements OperationLogSearchService 
     private BoolQueryBuilder buildQuery(OperationLogSearchVO query, String keyword) {
         BoolQueryBuilder boolQuery = QueryBuilders.boolQuery();
         if (keyword != null) {
-            boolQuery.must(QueryBuilders.multiMatchQuery(keyword, FULL_TEXT_FIELDS)
-                    .type(MultiMatchQueryBuilder.Type.BEST_FIELDS)
-                    .operator(Operator.AND));
+            // 文本分词匹配 + URI 原值包含匹配，保证 /user/add 这类带斜杠的路径可精确命中
+            boolQuery.must(new BoolQueryBuilder()
+                    .should(QueryBuilders.multiMatchQuery(keyword, FULL_TEXT_FIELDS)
+                            .type(MultiMatchQueryBuilder.Type.BEST_FIELDS)
+                            .operator(Operator.AND))
+                    .should(QueryBuilders.wildcardQuery("uri.keyword",
+                            "*" + escapeWildcard(keyword) + "*"))
+                    .minimumShouldMatch(1));
         }
         if (query.getOperatorId() != null) {
             boolQuery.filter(QueryBuilders.termQuery("operator_id", query.getOperatorId()));
         }
         if (StringUtils.hasText(query.getOperator())) {
-            boolQuery.filter(QueryBuilders.wildcardQuery("operator",
+            boolQuery.filter(QueryBuilders.wildcardQuery("operator.keyword",
                     "*" + escapeWildcard(query.getOperator().trim().toLowerCase(Locale.ROOT)) + "*"));
         }
         if (StringUtils.hasText(query.getModule())) {
@@ -226,8 +237,8 @@ public class OperationLogSearchServiceImpl implements OperationLogSearchService 
             boolQuery.filter(QueryBuilders.matchPhraseQuery("action", query.getAction().trim()));
         }
         if (StringUtils.hasText(query.getUri())) {
-            boolQuery.filter(QueryBuilders.wildcardQuery("uri",
-                    "*" + escapeWildcard(query.getUri().trim().toLowerCase(Locale.ROOT)) + "*"));
+            boolQuery.filter(QueryBuilders.wildcardQuery("uri.keyword",
+                    "*" + escapeWildcard(query.getUri().trim()) + "*"));
         }
         if (StringUtils.hasText(query.getIp())) {
             boolQuery.filter(QueryBuilders.termQuery("ip", query.getIp().trim()));
@@ -249,9 +260,8 @@ public class OperationLogSearchServiceImpl implements OperationLogSearchService 
 
     private HighlightBuilder buildHighlightBuilder() {
         HighlightBuilder highlight = new HighlightBuilder()
-                .preTags("<em>")
-                .postTags("</em>")
-                .encoder("html")
+                .preTags(HIGHLIGHT_PRE_TAG)
+                .postTags(HIGHLIGHT_POST_TAG)
                 .fragmentSize(200)
                 .numOfFragments(1);
         for (String field : HIGHLIGHT_FIELDS) {
@@ -328,9 +338,44 @@ public class OperationLogSearchServiceImpl implements OperationLogSearchService 
         result.setError(document.getError());
         result.setCostMs(document.getCostMs());
         result.setCreateTime(document.getCreateTime());
-        result.setHighlights(highlightFields == null ? new HashMap<>() : highlightFields);
+        result.setHighlights(sanitizeHighlights(highlightFields));
         result.setScore(score);
         return result;
+    }
+
+    private Map<String, List<String>> sanitizeHighlights(Map<String, List<String>> highlightFields) {
+        Map<String, List<String>> sanitized = new HashMap<>();
+        if (highlightFields == null) {
+            return sanitized;
+        }
+        for (Map.Entry<String, List<String>> entry : highlightFields.entrySet()) {
+            List<String> fragments = new ArrayList<>();
+            if (entry.getValue() != null) {
+                for (String fragment : entry.getValue()) {
+                    fragments.add(formatHighlight(fragment));
+                }
+            }
+            sanitized.put(entry.getKey(), fragments);
+        }
+        return sanitized;
+    }
+
+    /** 仅转义 HTML 危险字符（保留 "/"），再把占位标签还原为 <em> */
+    private String formatHighlight(String fragment) {
+        if (fragment == null) {
+            return "";
+        }
+        return escapeHtml(fragment)
+                .replace(HIGHLIGHT_PRE_TAG, RESULT_PRE_TAG)
+                .replace(HIGHLIGHT_POST_TAG, RESULT_POST_TAG);
+    }
+
+    private String escapeHtml(String value) {
+        return value.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;");
     }
 
     private Long parseLong(String value) {

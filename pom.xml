@@ -134,6 +134,11 @@
     </dependencyManagement>
 
     <dependencies>
+        <!-- 统一日志实现：Logback（含 slf4j 桥接，版本由 Spring Boot BOM 管理） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-logging</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>

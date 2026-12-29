@@ -34,6 +34,7 @@ Simple Cloud 是一个轻量级微服务脚手架，采用 Maven 多模块结构
 | Knife4j | OpenAPI3 接口文档与网关聚合 |
 | EasyExcel | Excel 导入导出 |
 | Elasticsearch | 系统操作审计日志全文检索（7.17.15） |
+| Logback | 应用日志输出与滚动归档 |
 | Hutool | 通用工具库 |
 
 > 具体版本以项目实际 `pom.xml` 为准。
@@ -129,6 +130,7 @@ simple-user/
 - 定时清理过期日志时同步删除 ES 中对应时间之前的文档。
 - 启动时自动创建索引与字段映射；ES 未就绪不阻断启动，可通过同步接口重试。
 - 全文检索覆盖 `operator`、`module`、`action`、`uri`、`params`、`error`、`ip`、`method`，支持高亮片段、结构化条件组合筛选与分页。
+- `uri`/`operator` 同时写入 `keyword` 子字段，保证 `uri=/user/add`、`keyword=/user/add` 等带斜杠路径按原值匹配；高亮片段只做必要的 HTML 转义并保留 `/`（不会显示成 `&#x2F;`）。
 
 ### 配置（`simple-system/src/main/resources/application.yml`）
 
@@ -169,3 +171,28 @@ bin/elasticsearch-plugin install https://github.com/medcl/elasticsearch-analysis
 ```
 
 并将 `audit.log.elasticsearch.analyzer` 改为 `ik_max_word`，然后调用 `/sysOperationLog/sync` 重建历史索引。
+
+## 应用日志（Logback）
+
+统一日志配置放在 `simple-common/simple-common-util/src/main/resources/logback-spring.xml`，随公共模块打入 classpath，由 Spring Boot 自动加载，四个服务（`simple-gateway`、`simple-auth`、`simple-system`、`simple-user`）无需各自重复配置。根 `pom.xml` 显式引入 `spring-boot-starter-logging`，版本由 Spring Boot BOM 管理。
+
+### 日志文件
+
+日志落盘目录为 `${logging.file.path}/${spring.application.name}`，默认 `logs/<服务名>/`，例如 `simple-auth/logs/simple-auth/`：
+
+| 文件 | 内容 | 滚动策略 |
+|---|---|---|
+| `<服务名>.log` | INFO 及以上全部日志 | 按天 + 单文件 100MB 滚动，gzip 压缩，保留 30 天，总上限 3GB |
+| `<服务名>-error.log` | 仅 ERROR 日志 | 按天 + 单文件 100MB 滚动，gzip 压缩，保留 30 天，总上限 1GB |
+
+同时输出到控制台，日志格式包含时间、线程、级别、`traceId`/`spanId`（Spring Cloud Sleuth）、logger 名与消息。`dev` 环境下 `com.vast` 包为 `DEBUG`，其余环境为 `INFO`；文件写入使用异步 Appender 减少 IO 阻塞。`logs/` 已加入 `.gitignore`。
+
+### 自定义
+
+在各服务 `application.yml` 中调整 `logging.file.path` 即可修改日志根目录（支持绝对路径），也可以通过启动参数覆盖，例如：
+
+```bash
+java -jar simple-auth.jar --logging.file.path=/var/log/simple-cloud
+```
+
+如需针对单个服务定制级别或 Appender，可在该服务 `src/main/resources` 下新增 `logback-spring.xml`，会优先于公共模块中的同名配置被加载。

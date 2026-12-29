@@ -6,6 +6,8 @@ import org.springframework.data.elasticsearch.annotations.DateFormat;
 import org.springframework.data.elasticsearch.annotations.Document;
 import org.springframework.data.elasticsearch.annotations.Field;
 import org.springframework.data.elasticsearch.annotations.FieldType;
+import org.springframework.data.elasticsearch.annotations.InnerField;
+import org.springframework.data.elasticsearch.annotations.MultiField;
 
 import java.io.Serializable;
 import java.util.Date;
@@ -28,8 +30,12 @@ public class OperationLogDocument implements Serializable {
     @Field(name = "operator_id", type = FieldType.Long)
     private Long operatorId;
 
-    @Field(name = "operator", type = FieldType.Text, analyzer = OperationLogIndexConfiguration.ANALYZER_NAME,
-            searchAnalyzer = OperationLogIndexConfiguration.ANALYZER_NAME)
+    @MultiField(
+            mainField = @Field(name = "operator", type = FieldType.Text,
+                    analyzer = OperationLogIndexConfiguration.ANALYZER_NAME,
+                    searchAnalyzer = OperationLogIndexConfiguration.ANALYZER_NAME),
+            otherFields = @InnerField(suffix = "keyword", type = FieldType.Keyword,
+                    normalizer = OperationLogIndexConfiguration.LOWERCASE_NORMALIZER, ignoreAbove = 256))
     private String operator;
 
     @Field(name = "ip", type = FieldType.Keyword)
@@ -38,8 +44,11 @@ public class OperationLogDocument implements Serializable {
     @Field(name = "method", type = FieldType.Keyword)
     private String method;
 
-    @Field(name = "uri", type = FieldType.Text, analyzer = OperationLogIndexConfiguration.ANALYZER_NAME,
-            searchAnalyzer = OperationLogIndexConfiguration.ANALYZER_NAME)
+    @MultiField(
+            mainField = @Field(name = "uri", type = FieldType.Text,
+                    analyzer = OperationLogIndexConfiguration.ANALYZER_NAME,
+                    searchAnalyzer = OperationLogIndexConfiguration.ANALYZER_NAME),
+            otherFields = @InnerField(suffix = "keyword", type = FieldType.Keyword, ignoreAbove = 256))
     private String uri;
 
     @Field(name = "module", type = FieldType.Text, analyzer = OperationLogIndexConfiguration.ANALYZER_NAME,

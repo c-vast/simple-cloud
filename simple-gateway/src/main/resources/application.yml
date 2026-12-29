@@ -68,3 +68,8 @@ knife4j:
       # 排除不需要聚合的服务 (例如网关自己、Nacos等)
       excluded-services:
         - gateway
+
+# Logback 日志根目录：实际落盘路径为 ${logging.file.path}/${spring.application.name}/
+logging:
+  file:
+    path: logs

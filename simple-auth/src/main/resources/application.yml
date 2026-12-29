@@ -53,3 +53,8 @@ knife4j:
   enable: true
   setting:
     language: zh_cn
+
+# Logback 日志根目录：实际落盘路径为 ${logging.file.path}/${spring.application.name}/
+logging:
+  file:
+    path: logs

@@ -30,6 +30,9 @@ public class OperationLogIndexConfiguration {
     /** 文档文本字段使用的自定义分析器名称 */
     public static final String ANALYZER_NAME = "operation_log_analyzer";
 
+    /** 账号等 keyword 子字段使用的大小写不敏感 normalizer */
+    public static final String LOWERCASE_NORMALIZER = "operation_log_lowercase";
+
     @Value("${audit.log.elasticsearch.index:simple_sys_operation_log}")
     private String indexName;
 
@@ -63,10 +66,17 @@ public class OperationLogIndexConfiguration {
     public boolean ensureIndex(ElasticsearchOperations elasticsearchOperations) {
         IndexCoordinates coordinates = IndexCoordinates.of(indexName);
         IndexOperations indexOps = elasticsearchOperations.indexOps(coordinates);
+        Document mapping = elasticsearchOperations.indexOps(OperationLogDocument.class).createMapping();
         if (indexOps.exists()) {
+            // 兼容旧索引：补充新增的 keyword 子字段（已存在字段不会冲突；如修改 analyzer 需手动重建索引）
+            try {
+                indexOps.putMapping(mapping);
+            } catch (Exception e) {
+                log.warn("更新 Elasticsearch 操作日志索引映射失败，如修改了 analyzer 请删除索引后重新同步, index={}",
+                        indexName, e);
+            }
             return true;
         }
-        Document mapping = elasticsearchOperations.indexOps(OperationLogDocument.class).createMapping();
         boolean created = indexOps.create(buildSettings(), mapping);
         if (created) {
             log.info("已创建 Elasticsearch 操作日志索引, index={}, analyzer={}", indexName, analyzer);
@@ -94,8 +104,16 @@ public class OperationLogIndexConfiguration {
 
         Map<String, Object> analyzers = new HashMap<>();
         analyzers.put(ANALYZER_NAME, customAnalyzer);
+
+        Map<String, Object> lowercaseNormalizer = new HashMap<>();
+        lowercaseNormalizer.put("type", "custom");
+        lowercaseNormalizer.put("filter", Collections.singletonList("lowercase"));
+        Map<String, Object> normalizers = new HashMap<>();
+        normalizers.put(LOWERCASE_NORMALIZER, lowercaseNormalizer);
+
         Map<String, Object> analysis = new HashMap<>();
         analysis.put("analyzer", analyzers);
+        analysis.put("normalizer", normalizers);
         settings.put("analysis", analysis);
         return settings;
     }
