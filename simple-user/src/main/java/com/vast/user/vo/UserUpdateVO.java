@@ -12,13 +12,13 @@ import javax.validation.constraints.NotBlank;
 @Data
 public class UserUpdateVO extends BaseVO<Long> {
 
-    @NotBlank(message = "昵称不能为空", groups = {UpdateValid.class})
+    @NotBlank(message = "{validation.nickname.not.blank}", groups = {UpdateValid.class})
     private String nickname;
 
-    @NotBlank(message = "邮箱不能为空", groups = {UpdateValid.class})
+    @NotBlank(message = "{validation.email.not.blank}", groups = {UpdateValid.class})
     private String email;
 
-    @NotBlank(message = "手机不能为空", groups = {UpdateValid.class})
+    @NotBlank(message = "{validation.mobile.not.blank}", groups = {UpdateValid.class})
     private String mobile;
 
     private Integer enable;

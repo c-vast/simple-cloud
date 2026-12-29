@@ -12,7 +12,7 @@ import java.util.List;
 public class RoleAssignVO {
 
     /** 角色ID */
-    @NotNull(message = "角色ID不能为空")
+    @NotNull(message = "{validation.role.id.not.null}")
     private Long roleId;
 
     /** 用户ID列表（分配用户时使用） */

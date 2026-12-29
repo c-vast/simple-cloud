@@ -17,6 +17,6 @@ import java.io.Serializable;
  */
 @Data
 public abstract class BaseVO<ID extends Serializable> implements Serializable {
-    @NotNull(message = "编号不存在",groups = UpdateValid.class)
+    @NotNull(message = "{validation.id.not.null}",groups = UpdateValid.class)
     private ID id;
 }

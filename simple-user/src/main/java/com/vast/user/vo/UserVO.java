@@ -9,14 +9,14 @@ import javax.validation.constraints.NotBlank;
 
 @Data
 public class UserVO extends BaseVO<Long> {
-    @NotBlank(message = "用户名不能为空",groups = {UpdateValid.class, InsertValid.class})
+    @NotBlank(message = "{validation.username.not.blank}",groups = {UpdateValid.class, InsertValid.class})
     private String username;
-    @NotBlank(message = "密码不能为空",groups = {UpdateValid.class, InsertValid.class})
+    @NotBlank(message = "{validation.password.not.blank}",groups = {UpdateValid.class, InsertValid.class})
     private String password;
-    @NotBlank(message = "昵称不能为空",groups = {UpdateValid.class, InsertValid.class})
+    @NotBlank(message = "{validation.nickname.not.blank}",groups = {UpdateValid.class, InsertValid.class})
     private String nickname;
-    @NotBlank(message = "邮箱不能为空",groups = {UpdateValid.class, InsertValid.class})
+    @NotBlank(message = "{validation.email.not.blank}",groups = {UpdateValid.class, InsertValid.class})
     private String email;
-    @NotBlank(message = "手机不能为空",groups = {UpdateValid.class, InsertValid.class})
+    @NotBlank(message = "{validation.mobile.not.blank}",groups = {UpdateValid.class, InsertValid.class})
     private String mobile;
 }

@@ -49,7 +49,7 @@ public class Result<T> {
      */
     public Result(ResultCode resultCode) {
         this.code = resultCode.getCode();
-        this.message = resultCode.getMessage();
+        this.message = resultCode.getLocalizedMessage();
         this.success = ResultCode.SUCCESS.getCode().equals(this.code);
         this.timestamp = System.currentTimeMillis();
     }
@@ -62,7 +62,7 @@ public class Result<T> {
      */
     public Result(ResultCode resultCode, T data) {
         this.code = resultCode.getCode();
-        this.message = resultCode.getMessage();
+        this.message = resultCode.getLocalizedMessage();
         this.success = ResultCode.SUCCESS.getCode().equals(this.code);
         this.data = data;
         this.timestamp = System.currentTimeMillis();

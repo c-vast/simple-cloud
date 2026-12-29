@@ -5,6 +5,7 @@ import com.vast.common.web.exception.BusinessException;
 import com.vast.common.web.exception.GlobalException;
 import com.vast.common.web.result.Result;
 import com.vast.common.web.result.ResultWrapper;
+import com.vast.common.web.util.I18nUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
@@ -80,7 +81,7 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
     public Result<?> handleHttpMediaTypeNotSupportedException(HttpMediaTypeNotSupportedException e, HttpServletRequest request) {
         log.warn("请求媒体类型不支持 uri={}, method={}, message={}", request.getRequestURI(), request.getMethod(), e.getMessage());
-        return ResultWrapper.failure(ResultCode.PARAM_ERROR, "请求媒体类型不支持");
+        return ResultWrapper.failure(ResultCode.PARAM_ERROR, I18nUtils.msg("common.media.type.not.supported"));
     }
 
     @ExceptionHandler(Exception.class)

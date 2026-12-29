@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.vast.common.web.audit.OperationLogRecord;
 import com.vast.common.web.exception.BusinessException;
+import com.vast.common.web.util.I18nUtils;
 import com.vast.system.elasticsearch.OperationLogDocument;
 import com.vast.system.elasticsearch.OperationLogIndexConfiguration;
 import com.vast.system.elasticsearch.OperationLogSearchService;
@@ -169,7 +170,7 @@ public class OperationLogSearchServiceImpl implements OperationLogSearchService 
             return result;
         } catch (Exception e) {
             log.error("Elasticsearch 操作审计日志全文检索失败, keyword={}", query.getKeyword(), e);
-            throw new BusinessException("Elasticsearch 全文检索失败: " + e.getMessage());
+            throw new BusinessException(I18nUtils.msg("system.es.search.failed", e.getMessage()));
         }
     }
 
@@ -179,7 +180,7 @@ public class OperationLogSearchServiceImpl implements OperationLogSearchService 
             ensureIndex();
         } catch (Exception e) {
             log.error("初始化 Elasticsearch 索引失败，无法同步历史日志", e);
-            throw new BusinessException("Elasticsearch 索引不可用: " + e.getMessage());
+            throw new BusinessException(I18nUtils.msg("system.es.index.unavailable", e.getMessage()));
         }
         Date cutoff = days > 0 ? new Date(System.currentTimeMillis() - days * MILLIS_PER_DAY) : null;
         int batchSize = syncBatchSize > 0 ? Math.min(syncBatchSize, 5000) : 500;

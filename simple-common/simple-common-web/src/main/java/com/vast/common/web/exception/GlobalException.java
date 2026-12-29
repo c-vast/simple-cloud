@@ -21,12 +21,12 @@ public class GlobalException extends RuntimeException {
     }
 
     public GlobalException(ResultCode resultCode) {
-        super(resultCode.getMessage());
+        super(resultCode.getLocalizedMessage());
         this.code = resultCode.getCode();
     }
 
     public GlobalException(ResultCode resultCode, Throwable cause) {
-        super(resultCode.getMessage(), cause);
+        super(resultCode.getLocalizedMessage(), cause);
         this.code = resultCode.getCode();
     }
 

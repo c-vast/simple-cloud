@@ -2,6 +2,7 @@ package com.vast.system.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.vast.common.web.exception.BusinessException;
+import com.vast.common.web.util.I18nUtils;
 import com.vast.system.component.PermissionCacheInvalidator;
 import com.vast.system.converter.SysMenuConverter;
 import com.vast.system.dto.SysMenuDTO;
@@ -42,7 +43,7 @@ public class SysMenuServiceImpl implements SysMenuService {
             menuDO.setStatus(STATUS_NORMAL);
         }
         if (menuMapper.insert(menuDO) != INSERT_SUCCESS) {
-            throw new BusinessException("新增菜单失败");
+            throw new BusinessException(I18nUtils.msg("system.menu.insert.failed"));
         }
         cacheInvalidator.invalidateAll();
     }
@@ -51,14 +52,14 @@ public class SysMenuServiceImpl implements SysMenuService {
     @Transactional(rollbackFor = Exception.class)
     public void update(SysMenuVO menuVO) {
         if (menuVO.getId() == null) {
-            throw new BusinessException("菜单ID不能为空");
+            throw new BusinessException(I18nUtils.msg("system.menu.id.blank"));
         }
         if (menuVO.getParentId() != null && menuVO.getParentId().equals(menuVO.getId())) {
-            throw new BusinessException("父级菜单不能是自己");
+            throw new BusinessException(I18nUtils.msg("system.menu.parent.self"));
         }
         SysMenuDO menuDO = menuConverter.toDO(menuVO);
         if (menuMapper.updateById(menuDO) != INSERT_SUCCESS) {
-            throw new BusinessException("更新菜单失败");
+            throw new BusinessException(I18nUtils.msg("system.menu.update.failed"));
         }
         cacheInvalidator.invalidateAll();
     }
@@ -69,7 +70,7 @@ public class SysMenuServiceImpl implements SysMenuService {
         long childCount = menuMapper.selectCount(
                 new LambdaQueryWrapper<SysMenuDO>().eq(SysMenuDO::getParentId, id));
         if (childCount > 0) {
-            throw new BusinessException("存在子菜单，不允许删除");
+            throw new BusinessException(I18nUtils.msg("system.menu.has.children"));
         }
         menuMapper.deleteById(id);
         roleMenuMapper.delete(new LambdaQueryWrapper<SysRoleMenuDO>().eq(SysRoleMenuDO::getMenuId, id));

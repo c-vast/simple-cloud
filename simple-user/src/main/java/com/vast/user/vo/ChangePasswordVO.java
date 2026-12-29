@@ -11,9 +11,9 @@ import javax.validation.constraints.NotBlank;
 @Data
 public class ChangePasswordVO {
 
-    @NotBlank(message = "旧密码不能为空", groups = {UpdateValid.class})
+    @NotBlank(message = "{validation.old.password.not.blank}", groups = {UpdateValid.class})
     private String oldPassword;
 
-    @NotBlank(message = "新密码不能为空", groups = {UpdateValid.class})
+    @NotBlank(message = "{validation.new.password.not.blank}", groups = {UpdateValid.class})
     private String newPassword;
 }

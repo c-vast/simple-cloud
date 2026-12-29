@@ -3,6 +3,7 @@ package com.vast.user.listener;
 import com.alibaba.excel.context.AnalysisContext;
 import com.alibaba.excel.event.AnalysisEventListener;
 import com.vast.common.web.exception.BusinessException;
+import com.vast.common.web.util.I18nUtils;
 import com.vast.user.service.UserService;
 import com.vast.user.vo.UserExcelVO;
 import lombok.extern.slf4j.Slf4j;
@@ -31,7 +32,7 @@ public class UserExcelListener extends AnalysisEventListener<UserExcelVO> {
             userService.importOne(data);
             successCount++;
         } catch (BusinessException e) {
-            errors.add("第 " + rowNum + " 行：" + e.getMessage());
+            errors.add(I18nUtils.msg("user.excel.row.error", rowNum, e.getMessage()));
         }
     }
 

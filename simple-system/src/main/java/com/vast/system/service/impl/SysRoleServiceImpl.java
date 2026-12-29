@@ -23,6 +23,7 @@ import com.vast.system.vo.DeptRoleAssignVO;
 import com.vast.system.vo.RoleAssignVO;
 import com.vast.system.vo.SysRoleVO;
 import com.vast.system.vo.UserRoleAssignVO;
+import com.vast.common.web.util.I18nUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -67,7 +68,7 @@ public class SysRoleServiceImpl implements SysRoleService {
             roleDO.setStatus(STATUS_NORMAL);
         }
         if (roleMapper.insert(roleDO) != INSERT_SUCCESS) {
-            throw new BusinessException("新增角色失败");
+            throw new BusinessException(I18nUtils.msg("system.role.insert.failed"));
         }
     }
 
@@ -75,12 +76,12 @@ public class SysRoleServiceImpl implements SysRoleService {
     @Transactional(rollbackFor = Exception.class)
     public void update(SysRoleVO roleVO) {
         if (roleVO.getId() == null) {
-            throw new BusinessException("角色ID不能为空");
+            throw new BusinessException(I18nUtils.msg("system.role.id.blank"));
         }
         checkCodeUnique(roleVO.getRoleCode(), roleVO.getId());
         SysRoleDO roleDO = roleConverter.toDO(roleVO);
         if (roleMapper.updateById(roleDO) != INSERT_SUCCESS) {
-            throw new BusinessException("更新角色失败");
+            throw new BusinessException(I18nUtils.msg("system.role.update.failed"));
         }
         cacheInvalidator.invalidateByRoleId(roleVO.getId(), null);
     }
@@ -131,8 +132,9 @@ public class SysRoleServiceImpl implements SysRoleService {
         List<Long> userIds = relations.stream().map(SysUserRoleDO::getUserId).collect(Collectors.toList());
         Result<List<UserDTO>> result = userFeignClient.listUsersByIds(userIds);
         if (result == null || !Boolean.TRUE.equals(result.getSuccess())) {
-            throw new BusinessException("查询角色关联用户失败"
-                    + (result == null || result.getMessage() == null ? "" : "：" + result.getMessage()));
+            String detail = result == null || result.getMessage() == null
+                    ? "" : I18nUtils.msg("common.message.separator") + result.getMessage();
+            throw new BusinessException(I18nUtils.msg("system.role.users.query.failed") + detail);
         }
         return result.getData() == null ? new ArrayList<>() : result.getData();
     }
@@ -153,7 +155,7 @@ public class SysRoleServiceImpl implements SysRoleService {
     public void assignRolesToUser(UserRoleAssignVO assignVO) {
         Long userId = assignVO.getUserId();
         if (userId == null) {
-            throw new BusinessException("用户ID不能为空");
+            throw new BusinessException(I18nUtils.msg("validation.user.id.not.null"));
         }
         List<Long> roleIds = assignVO.getRoleIds();
         if (CollectionUtils.isEmpty(roleIds)) {
@@ -203,7 +205,7 @@ public class SysRoleServiceImpl implements SysRoleService {
     public void assignDepts(RoleAssignVO assignVO) {
         Long roleId = assignVO.getRoleId();
         if (roleId == null) {
-            throw new BusinessException("角色ID不能为空");
+            throw new BusinessException(I18nUtils.msg("system.role.id.blank"));
         }
         assertRoleExists(Collections.singletonList(roleId));
         List<Long> distinctDeptIds = normalizeIds(assignVO.getDeptIds());
@@ -250,7 +252,7 @@ public class SysRoleServiceImpl implements SysRoleService {
                 .eq(SysRoleDO::getRoleCode, roleCode)
                 .ne(excludeId != null, SysRoleDO::getId, excludeId);
         if (roleMapper.selectCount(wrapper) > 0) {
-            throw new BusinessException("角色编码已存在");
+            throw new BusinessException(I18nUtils.msg("system.role.code.duplicate"));
         }
     }
 
@@ -266,7 +268,7 @@ public class SysRoleServiceImpl implements SysRoleService {
             return;
         }
         if (roleMapper.selectBatchIds(roleIds).size() != roleIds.size()) {
-            throw new BusinessException("角色不存在");
+            throw new BusinessException(I18nUtils.msg("system.role.not.exists"));
         }
     }
 
@@ -275,7 +277,7 @@ public class SysRoleServiceImpl implements SysRoleService {
             return;
         }
         if (deptMapper.selectBatchIds(deptIds).size() != deptIds.size()) {
-            throw new BusinessException("部门不存在");
+            throw new BusinessException(I18nUtils.msg("system.dept.not.exists"));
         }
     }
 

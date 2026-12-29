@@ -12,9 +12,9 @@ import javax.validation.constraints.NotNull;
 @Data
 public class ResetPasswordVO {
 
-    @NotNull(message = "用户ID不能为空", groups = {UpdateValid.class})
+    @NotNull(message = "{validation.user.id.not.null}", groups = {UpdateValid.class})
     private Long userId;
 
-    @NotBlank(message = "新密码不能为空", groups = {UpdateValid.class})
+    @NotBlank(message = "{validation.new.password.not.blank}", groups = {UpdateValid.class})
     private String newPassword;
 }

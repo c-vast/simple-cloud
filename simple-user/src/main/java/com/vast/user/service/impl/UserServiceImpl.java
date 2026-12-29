@@ -12,6 +12,7 @@ import com.vast.common.web.context.BaseContextHandler;
 import com.vast.common.web.enums.ResultCode;
 import com.vast.common.web.exception.BusinessException;
 import com.vast.common.web.result.Result;
+import com.vast.common.web.util.I18nUtils;
 import com.vast.user.converter.UserConverter;
 import com.vast.user.dto.UserDTO;
 import com.vast.user.dto.UserDetailDTO;
@@ -111,8 +112,9 @@ public class UserServiceImpl implements UserService {
         assignVO.setRoleIds(userAddVO.getRoleIds());
         Result<Void> result = sysRoleFeignClient.assignRolesToUser(assignVO);
         if (result == null || !Boolean.TRUE.equals(result.getSuccess())) {
-            throw new BusinessException("分配用户角色失败"
-                    + (result == null || result.getMessage() == null ? "" : "：" + result.getMessage()));
+            String detail = result == null || result.getMessage() == null
+                    ? "" : I18nUtils.msg("common.message.separator") + result.getMessage();
+            throw new BusinessException(I18nUtils.msg("user.role.assign.failed") + detail);
         }
         // 指定部门时，为所选角色追加角色-部门数据权限关联（不覆盖角色已有部门）
         if (userAddVO.getDeptId() != null) {
@@ -121,8 +123,9 @@ public class UserServiceImpl implements UserService {
             deptAssignVO.setDeptId(userAddVO.getDeptId());
             Result<Void> deptResult = sysRoleFeignClient.assignDeptsToRole(deptAssignVO);
             if (deptResult == null || !Boolean.TRUE.equals(deptResult.getSuccess())) {
-                throw new BusinessException("分配角色部门失败"
-                        + (deptResult == null || deptResult.getMessage() == null ? "" : "：" + deptResult.getMessage()));
+                String detail = deptResult == null || deptResult.getMessage() == null
+                        ? "" : I18nUtils.msg("common.message.separator") + deptResult.getMessage();
+                throw new BusinessException(I18nUtils.msg("user.role.dept.assign.failed") + detail);
             }
         }
     }
@@ -143,7 +146,7 @@ public class UserServiceImpl implements UserService {
         userDO.setPassword(PasswordUtils.encode(userVO.getPassword()));
         userDO.setEnable(ENABLE_NORMAL);
         if (userMapper.insert(userDO) != INSERT_SUCCESS) {
-            throw new BusinessException("插入失败");
+            throw new BusinessException(I18nUtils.msg("user.insert.failed"));
         }
 
         refreshUserCache(userDO);
@@ -165,7 +168,7 @@ public class UserServiceImpl implements UserService {
             }
         }
         if (userDO == null) {
-            throw new BusinessException("未找到用户");
+            throw new BusinessException(I18nUtils.msg("user.not.found"));
         }
         // 供 auth 登录校验密码，保留密文密码
         return userConverter.toDTO(userDO);
@@ -203,17 +206,17 @@ public class UserServiceImpl implements UserService {
         Long currentUserId = getCurrentUserId();
         UserDO userDO = userMapper.selectById(currentUserId);
         if (userDO == null) {
-            throw new BusinessException("用户不存在");
+            throw new BusinessException(I18nUtils.msg("user.not.exists"));
         }
         if (!PasswordUtils.matches(changePasswordVO.getOldPassword(), userDO.getPassword())) {
-            throw new BusinessException("旧密码错误");
+            throw new BusinessException(I18nUtils.msg("user.old.password.wrong"));
         }
         if (PasswordUtils.matches(changePasswordVO.getNewPassword(), userDO.getPassword())) {
-            throw new BusinessException("新密码不能与原密码相同");
+            throw new BusinessException(I18nUtils.msg("user.new.password.same"));
         }
         userDO.setPassword(PasswordUtils.encode(changePasswordVO.getNewPassword()));
         if (userMapper.updateById(userDO) != INSERT_SUCCESS) {
-            throw new BusinessException("修改密码失败");
+            throw new BusinessException(I18nUtils.msg("user.password.change.failed"));
         }
         refreshUserCache(userDO);
     }
@@ -223,12 +226,12 @@ public class UserServiceImpl implements UserService {
     public void resetPassword(ResetPasswordVO resetPasswordVO) {
         UserDO userDO = userMapper.selectById(resetPasswordVO.getUserId());
         if (userDO == null) {
-            throw new BusinessException("用户不存在");
+            throw new BusinessException(I18nUtils.msg("user.not.exists"));
         }
-        assertNotProtected(Collections.singletonList(userDO), "重置密码");
+        assertNotProtected(Collections.singletonList(userDO), "common.operation.resetPassword");
         userDO.setPassword(PasswordUtils.encode(resetPasswordVO.getNewPassword()));
         if (userMapper.updateById(userDO) != INSERT_SUCCESS) {
-            throw new BusinessException("重置密码失败");
+            throw new BusinessException(I18nUtils.msg("user.password.reset.failed"));
         }
         refreshUserCache(userDO);
     }
@@ -238,7 +241,7 @@ public class UserServiceImpl implements UserService {
     public void updateUser(UserUpdateVO userUpdateVO) {
         UserDO old = userMapper.selectById(userUpdateVO.getId());
         if (old == null) {
-            throw new BusinessException("用户不存在");
+            throw new BusinessException(I18nUtils.msg("user.not.exists"));
         }
         checkUnique(null, userUpdateVO.getMobile(), userUpdateVO.getEmail(), userUpdateVO.getId());
         assertDeptExists(userUpdateVO.getDeptId());
@@ -248,7 +251,7 @@ public class UserServiceImpl implements UserService {
             userDO.setEnable(old.getEnable());
         }
         if (userMapper.updateById(userDO) != INSERT_SUCCESS) {
-            throw new BusinessException("更新用户失败");
+            throw new BusinessException(I18nUtils.msg("user.update.failed"));
         }
         // 更新后按新数据刷新缓存（username 未变，先删旧 field 再写新值）
         evictUserCache(old);
@@ -262,7 +265,7 @@ public class UserServiceImpl implements UserService {
         if (userDO == null) {
             return;
         }
-        assertNotProtected(Collections.singletonList(userDO), "删除");
+        assertNotProtected(Collections.singletonList(userDO), "common.operation.remove");
         evictUserCache(userDO);
         userMapper.deleteById(id);
     }
@@ -274,7 +277,7 @@ public class UserServiceImpl implements UserService {
             return;
         }
         List<UserDO> userDOList = userMapper.selectBatchIds(ids);
-        assertNotProtected(userDOList, "删除");
+        assertNotProtected(userDOList, "common.operation.remove");
         for (UserDO userDO : userDOList) {
             evictUserCache(userDO);
         }
@@ -287,14 +290,14 @@ public class UserServiceImpl implements UserService {
         assertValidEnable(enable);
         UserDO userDO = userMapper.selectById(id);
         if (userDO == null) {
-            throw new BusinessException("用户不存在");
+            throw new BusinessException(I18nUtils.msg("user.not.exists"));
         }
         if (Integer.valueOf(ENABLE_DISABLED).equals(enable)) {
-            assertNotProtected(Collections.singletonList(userDO), "禁用");
+            assertNotProtected(Collections.singletonList(userDO), "common.operation.disable");
         }
         userDO.setEnable(enable);
         if (userMapper.updateById(userDO) != INSERT_SUCCESS) {
-            throw new BusinessException("更新用户状态失败");
+            throw new BusinessException(I18nUtils.msg("user.enable.update.failed"));
         }
         refreshUserCache(userDO);
     }
@@ -308,12 +311,12 @@ public class UserServiceImpl implements UserService {
         }
         List<UserDO> userDOList = userMapper.selectBatchIds(ids);
         if (Integer.valueOf(ENABLE_DISABLED).equals(enable)) {
-            assertNotProtected(userDOList, "禁用");
+            assertNotProtected(userDOList, "common.operation.disable");
         }
         for (UserDO userDO : userDOList) {
             userDO.setEnable(enable);
             if (userMapper.updateById(userDO) != INSERT_SUCCESS) {
-                throw new BusinessException("批量更新用户状态失败");
+                throw new BusinessException(I18nUtils.msg("user.enable.batch.update.failed"));
             }
             refreshUserCache(userDO);
         }
@@ -323,7 +326,7 @@ public class UserServiceImpl implements UserService {
     @Override
     public void importOne(UserExcelVO userExcel) {
         if (userExcel == null || !StringUtils.hasText(userExcel.getUsername())) {
-            throw new BusinessException("用户名不能为空");
+            throw new BusinessException(I18nUtils.msg("user.username.blank"));
         }
 
         checkUnique(userExcel.getUsername(), userExcel.getMobile(), userExcel.getEmail(), null);
@@ -348,7 +351,7 @@ public class UserServiceImpl implements UserService {
         userDO.setPassword(PasswordUtils.encode(rawPassword));
 
         if (userMapper.insert(userDO) != INSERT_SUCCESS) {
-            throw new BusinessException("插入失败");
+            throw new BusinessException(I18nUtils.msg("user.insert.failed"));
         }
 
         refreshUserCache(userDO);
@@ -377,7 +380,7 @@ public class UserServiceImpl implements UserService {
             evictUserCache(userDO);
             userDO.setDeptId(null);
             if (userMapper.updateById(userDO) != INSERT_SUCCESS) {
-                throw new BusinessException("清理用户部门关联失败");
+                throw new BusinessException(I18nUtils.msg("user.dept.link.clear.failed"));
             }
             refreshUserCache(userDO);
         }
@@ -409,8 +412,9 @@ public class UserServiceImpl implements UserService {
     public Page<OperationLogRecord> listOperationLogs(OperationLogQueryVO queryVO) {
         Result<Page<OperationLogRecord>> result = operationLogFeignClient.listInternal(queryVO);
         if (result == null || !Boolean.TRUE.equals(result.getSuccess())) {
-            throw new BusinessException("查询操作审计日志失败"
-                    + (result == null || result.getMessage() == null ? "" : "：" + result.getMessage()));
+            String detail = result == null || result.getMessage() == null
+                    ? "" : I18nUtils.msg("common.message.separator") + result.getMessage();
+            throw new BusinessException(I18nUtils.msg("user.operation.log.query.failed") + detail);
         }
         return result.getData();
     }
@@ -433,11 +437,12 @@ public class UserServiceImpl implements UserService {
         }
         Result<List<Long>> result = sysDeptFeignClient.listExistingIds(Collections.singletonList(deptId));
         if (result == null || !Boolean.TRUE.equals(result.getSuccess())) {
-            throw new BusinessException("校验部门失败"
-                    + (result == null || result.getMessage() == null ? "" : "：" + result.getMessage()));
+            String detail = result == null || result.getMessage() == null
+                    ? "" : I18nUtils.msg("common.message.separator") + result.getMessage();
+            throw new BusinessException(I18nUtils.msg("user.dept.check.failed") + detail);
         }
         if (CollectionUtils.isEmpty(result.getData())) {
-            throw new BusinessException("部门不存在");
+            throw new BusinessException(I18nUtils.msg("user.dept.not.exists"));
         }
     }
 
@@ -461,43 +466,47 @@ public class UserServiceImpl implements UserService {
                         .eq(StringUtils.hasText(email), UserDO::getEmail, email))
                 .ne(excludeId != null, UserDO::getId, excludeId);
         if (userMapper.selectCount(wrapper) > 0) {
-            throw new BusinessException("用户名、手机号或邮箱已存在");
+            throw new BusinessException(I18nUtils.msg("user.duplicate"));
         }
     }
 
     private void assertValidEnable(Integer enable) {
         if (!Integer.valueOf(ENABLE_NORMAL).equals(enable) && !Integer.valueOf(ENABLE_DISABLED).equals(enable)) {
-            throw new BusinessException("用户状态值不合法，仅支持 0（禁用）或 1（启用）");
+            throw new BusinessException(I18nUtils.msg("user.enable.invalid"));
         }
     }
 
     private Long getCurrentUserId() {
         Object currentUserId = BaseContextHandler.get(BaseContextHandler.KEY_CURRENT_USER_ID);
         if (currentUserId == null || !StringUtils.hasText(currentUserId.toString())) {
-            throw new BusinessException("未获取到登录用户");
+            throw new BusinessException(I18nUtils.msg("user.login.context.missing"));
         }
         try {
             return Long.valueOf(currentUserId.toString());
         } catch (NumberFormatException e) {
-            throw new BusinessException(ResultCode.PARAM_ERROR.getCode(), "登录用户标识无效", e);
+            throw new BusinessException(ResultCode.PARAM_ERROR.getCode(), I18nUtils.msg("user.login.id.invalid"), e);
         }
     }
 
     /**
      * 禁止删除/禁用当前登录用户与受保护账号（如内置超管）。
+     *
+     * @param users        目标用户
+     * @param operationKey 操作名称的国际化消息码
      */
-    private void assertNotProtected(List<UserDO> users, String operation) {
+    private void assertNotProtected(List<UserDO> users, String operationKey) {
         if (users == null || users.isEmpty()) {
             return;
         }
         Long currentUserId = getCurrentUserIdOrNull();
         Set<String> protectedSet = parseProtectedUsernames();
         for (UserDO userDO : users) {
+            String operation = I18nUtils.msg(operationKey);
             if (currentUserId != null && currentUserId.equals(userDO.getId())) {
-                throw new BusinessException("不允许对当前登录用户执行" + operation + "操作");
+                throw new BusinessException(I18nUtils.msg("user.protected.self", operation));
             }
             if (protectedSet.contains(userDO.getUsername())) {
-                throw new BusinessException("不允许对超级管理员账号[" + userDO.getUsername() + "]执行" + operation + "操作");
+                throw new BusinessException(I18nUtils.msg("user.protected.admin", userDO.getUsername(), operation));
             }
         }
     }

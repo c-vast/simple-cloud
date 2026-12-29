@@ -1,12 +1,16 @@
 package com.vast.gateway.handler;
 
+import com.vast.common.constant.HeaderConstants;
+import com.vast.common.util.LocaleUtils;
 import com.vast.gateway.result.Result;
 import org.springframework.boot.autoconfigure.web.WebProperties;
 import org.springframework.boot.autoconfigure.web.reactive.error.AbstractErrorWebExceptionHandler;
 import org.springframework.boot.web.error.ErrorAttributeOptions;
 import org.springframework.boot.web.reactive.error.ErrorAttributes;
 import org.springframework.context.ApplicationContext;
+import org.springframework.context.MessageSource;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.codec.ServerCodecConfigurer;
@@ -19,10 +23,12 @@ import org.springframework.web.reactive.function.server.ServerRequest;
 import org.springframework.web.reactive.function.server.ServerResponse;
 import reactor.core.publisher.Mono;
 
+import java.util.Locale;
 import java.util.Map;
 
 /**
- * 网关全局错误处理器，将 WebFlux 错误响应（如 503/404）包装为统一的 Result 格式。
+ * 网关全局错误处理器，将 WebFlux 错误响应（如 503/404）包装为统一的 Result 格式，
+ * 并按客户端语言偏好返回国际化错误消息。
  *
  * <p>通过 {@code @Order(-2)} 覆盖 Spring Boot 默认的 DefaultErrorWebExceptionHandler（order=-1）。
  *
@@ -42,13 +48,17 @@ public class JsonErrorWebExceptionHandler extends AbstractErrorWebExceptionHandl
     private static final int CODE_PARAM_ERROR = 1006;
     private static final int CODE_SYSTEM_ERROR = 10000;
 
+    private final MessageSource messageSource;
+
     public JsonErrorWebExceptionHandler(ErrorAttributes errorAttributes,
                                         WebProperties webProperties,
                                         ApplicationContext applicationContext,
-                                        ServerCodecConfigurer serverCodecConfigurer) {
+                                        ServerCodecConfigurer serverCodecConfigurer,
+                                        MessageSource messageSource) {
         super(errorAttributes, webProperties.getResources(), applicationContext);
         setMessageWriters(serverCodecConfigurer.getWriters());
         setMessageReaders(serverCodecConfigurer.getReaders());
+        this.messageSource = messageSource;
     }
 
     @Override
@@ -59,9 +69,16 @@ public class JsonErrorWebExceptionHandler extends AbstractErrorWebExceptionHandl
     private Mono<ServerResponse> renderErrorResponse(ServerRequest request) {
         Map<String, Object> attributes = getErrorAttributes(request, ErrorAttributeOptions.of());
         int httpStatus = extractStatus(attributes);
-        Result<Void> result = Result.failure(mapCode(httpStatus), mapMessage(httpStatus));
+        Locale locale = LocaleUtils.resolve(
+                request.queryParams().getFirst(HeaderConstants.LANG_PARAM),
+                request.headers().firstHeader(HeaderConstants.LANG),
+                request.headers().firstHeader(HeaderConstants.ACCEPT_LANGUAGE));
+        String message = messageSource.getMessage(mapMessageKey(httpStatus), null,
+                mapDefaultMessage(httpStatus), locale);
+        Result<Void> result = Result.failure(mapCode(httpStatus), message);
         return ServerResponse.status(httpStatus)
                 .contentType(MediaType.APPLICATION_JSON)
+                .header(HttpHeaders.CONTENT_LANGUAGE, LocaleUtils.toHeaderValue(locale))
                 .body(BodyInserters.fromValue(result));
     }
 
@@ -83,7 +100,20 @@ public class JsonErrorWebExceptionHandler extends AbstractErrorWebExceptionHandl
         return CODE_SYSTEM_ERROR;
     }
 
-    private String mapMessage(int httpStatus) {
+    private String mapMessageKey(int httpStatus) {
+        if (httpStatus == HttpStatus.SERVICE_UNAVAILABLE.value()) {
+            return "gateway.error.service.unavailable";
+        }
+        if (httpStatus == HttpStatus.NOT_FOUND.value()) {
+            return "gateway.error.not.found";
+        }
+        if (httpStatus >= STATUS_CLIENT_ERROR_MIN && httpStatus < STATUS_SERVER_ERROR_MIN) {
+            return "gateway.error.bad.request";
+        }
+        return "gateway.error.system";
+    }
+
+    private String mapDefaultMessage(int httpStatus) {
         if (httpStatus == HttpStatus.SERVICE_UNAVAILABLE.value()) {
             return "服务暂不可用，请稍后重试";
         }

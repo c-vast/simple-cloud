@@ -190,14 +190,14 @@ public class UserController {
     @PostMapping("/import")
     public Result<Void> importUsers(@RequestParam("file") MultipartFile file) {
         if (file.isEmpty()) {
-            throw new IllegalArgumentException("上传文件不能为空");
+            throw new IllegalArgumentException(I18nUtils.msg("user.upload.file.empty"));
         }
         String originalFilename = file.getOriginalFilename();
         if (originalFilename == null || !originalFilename.toLowerCase(Locale.ROOT).endsWith(EXCEL_SUFFIX)) {
-            throw new IllegalArgumentException("仅支持上传 xlsx 格式文件");
+            throw new IllegalArgumentException(I18nUtils.msg("user.upload.file.type"));
         }
         if (file.getSize() > MAX_IMPORT_FILE_SIZE) {
-            throw new IllegalArgumentException("上传文件超过大小限制");
+            throw new IllegalArgumentException(I18nUtils.msg("user.upload.file.too.large"));
         }
         UserExcelListener listener = new UserExcelListener(userService);
         try {
@@ -206,13 +206,14 @@ public class UserController {
                     .doRead();
         } catch (IOException e) {
             log.error("读取用户导入文件失败, filename={}", originalFilename, e);
-            throw new IllegalArgumentException("读取文件失败", e);
+            throw new IllegalArgumentException(I18nUtils.msg("user.upload.file.read.failed"), e);
         }
         if (listener.hasErrors()) {
             return ResultWrapper.failure(ResultCode.PARAM_ERROR.getCode(),
-                    "部分数据导入失败：" + String.join("；", listener.getErrors()));
+                    I18nUtils.msg("user.import.partial.failed",
+                            String.join(I18nUtils.msg("common.list.separator"), listener.getErrors())));
         }
-        return ResultWrapper.success("成功导入 " + listener.getSuccessCount() + " 条用户");
+        return ResultWrapper.success(I18nUtils.msg("user.import.success", listener.getSuccessCount()));
     }
 
     @Operation(summary = "导出用户（与用户列表一致的查询条件）")
@@ -221,9 +222,9 @@ public class UserController {
     @GetMapping("/export")
     public void exportUsers(UserQueryVO queryVO, HttpServletResponse response) throws IOException {
         List<UserExcelVO> users = userService.exportUsers(queryVO);
-        setExcelResponse(response, "用户数据");
+        setExcelResponse(response, I18nUtils.msg("user.export.file.name"));
         EasyExcel.write(response.getOutputStream(), UserExcelVO.class)
-                .sheet("用户数据")
+                .sheet(I18nUtils.msg("user.excel.sheet.name"))
                 .doWrite(users);
     }
 
@@ -238,9 +239,9 @@ public class UserController {
     @Operation(summary = "下载用户导入模板")
     @GetMapping("/importTemplate")
     public void importTemplate(HttpServletResponse response) throws IOException {
-        setExcelResponse(response, "用户导入模板");
+        setExcelResponse(response, I18nUtils.msg("user.import.template.file.name"));
         EasyExcel.write(response.getOutputStream(), UserExcelVO.class)
-                .sheet("用户数据")
+                .sheet(I18nUtils.msg("user.excel.sheet.name"))
                 .doWrite(Collections.emptyList());
     }
 

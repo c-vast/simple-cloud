@@ -13,10 +13,10 @@ import javax.validation.constraints.NotBlank;
 @Data
 public class SysRoleVO extends BaseVO<Long> {
 
-    @NotBlank(message = "角色名称不能为空", groups = {InsertValid.class, UpdateValid.class})
+    @NotBlank(message = "{validation.role.name.not.blank}", groups = {InsertValid.class, UpdateValid.class})
     private String roleName;
 
-    @NotBlank(message = "角色编码不能为空", groups = {InsertValid.class, UpdateValid.class})
+    @NotBlank(message = "{validation.role.code.not.blank}", groups = {InsertValid.class, UpdateValid.class})
     private String roleCode;
 
     private Integer sortNo;

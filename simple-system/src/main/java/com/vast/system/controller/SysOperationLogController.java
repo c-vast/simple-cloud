@@ -10,6 +10,7 @@ import com.vast.common.web.audit.OperationLogRecord;
 import com.vast.common.web.exception.BusinessException;
 import com.vast.common.web.result.Result;
 import com.vast.common.web.result.ResultWrapper;
+import com.vast.common.web.util.I18nUtils;
 import com.vast.system.elasticsearch.OperationLogSearchService;
 import com.vast.system.service.SysOperationLogService;
 import com.vast.system.vo.OperationLogExcelVO;
@@ -80,7 +81,7 @@ public class SysOperationLogController {
     @GetMapping("/search")
     public Page<OperationLogSearchResultVO> search(OperationLogSearchVO queryVO) {
         if (operationLogSearchService == null) {
-            throw new BusinessException("Elasticsearch 全文检索未启用");
+            throw new BusinessException(I18nUtils.msg("system.es.disabled"));
         }
         return operationLogSearchService.search(queryVO);
     }
@@ -90,7 +91,7 @@ public class SysOperationLogController {
     @PostMapping("/sync")
     public Result<Integer> sync(@RequestParam(defaultValue = "90") int days) {
         if (operationLogSearchService == null) {
-            throw new BusinessException("Elasticsearch 全文检索未启用");
+            throw new BusinessException(I18nUtils.msg("system.es.disabled"));
         }
         return ResultWrapper.success(operationLogSearchService.syncFromDatabase(days));
     }

@@ -10,13 +10,13 @@ import javax.validation.constraints.NotBlank;
 @Data
 public class SysDictVO extends BaseVO<Long> {
 
-    @NotBlank(message = "字典类型不能为空", groups = {InsertValid.class, UpdateValid.class})
+    @NotBlank(message = "{validation.dict.type.not.blank}", groups = {InsertValid.class, UpdateValid.class})
     private String dictType;
 
-    @NotBlank(message = "字典编码不能为空", groups = {InsertValid.class, UpdateValid.class})
+    @NotBlank(message = "{validation.dict.code.not.blank}", groups = {InsertValid.class, UpdateValid.class})
     private String dictCode;
 
-    @NotBlank(message = "字典名称不能为空", groups = {InsertValid.class, UpdateValid.class})
+    @NotBlank(message = "{validation.dict.name.not.blank}", groups = {InsertValid.class, UpdateValid.class})
     private String dictName;
 
     private String dictValue;

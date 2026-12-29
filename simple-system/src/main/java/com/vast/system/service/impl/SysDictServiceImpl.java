@@ -3,6 +3,7 @@ package com.vast.system.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.vast.common.redis.component.RedisOperator;
 import com.vast.common.web.exception.BusinessException;
+import com.vast.common.web.util.I18nUtils;
 import com.vast.system.converter.SysDictConverter;
 import com.vast.system.dto.SysDictDTO;
 import com.vast.system.entity.SysDictDO;
@@ -92,7 +93,7 @@ public class SysDictServiceImpl implements SysDictService {
             dictDO.setStatus(STATUS_NORMAL);
         }
         if (sysDictMapper.insert(dictDO) != INSERT_SUCCESS) {
-            throw new BusinessException("新增字典失败");
+            throw new BusinessException(I18nUtils.msg("system.dict.insert.failed"));
         }
         refreshDict(dictVO.getDictType());
     }
@@ -101,16 +102,16 @@ public class SysDictServiceImpl implements SysDictService {
     @Transactional(rollbackFor = Exception.class)
     public void update(SysDictVO dictVO) {
         if (dictVO.getId() == null) {
-            throw new BusinessException("字典ID不能为空");
+            throw new BusinessException(I18nUtils.msg("system.dict.id.blank"));
         }
         SysDictDO old = sysDictMapper.selectById(dictVO.getId());
         if (old == null) {
-            throw new BusinessException("字典不存在");
+            throw new BusinessException(I18nUtils.msg("system.dict.not.exists"));
         }
         checkCodeUnique(dictVO.getDictType(), dictVO.getDictCode(), dictVO.getId());
         SysDictDO dictDO = dictConverter.toDO(dictVO);
         if (sysDictMapper.updateById(dictDO) != INSERT_SUCCESS) {
-            throw new BusinessException("更新字典失败");
+            throw new BusinessException(I18nUtils.msg("system.dict.update.failed"));
         }
         refreshDict(old.getDictType());
         if (!Objects.equals(old.getDictType(), dictVO.getDictType())) {
@@ -143,7 +144,7 @@ public class SysDictServiceImpl implements SysDictService {
                 dictDO.setStatus(STATUS_NORMAL);
             }
             if (sysDictMapper.insert(dictDO) != INSERT_SUCCESS) {
-                throw new BusinessException("批量新增字典失败");
+                throw new BusinessException(I18nUtils.msg("system.dict.batch.insert.failed"));
             }
             affectedTypes.add(dictVO.getDictType());
         }
@@ -210,7 +211,7 @@ public class SysDictServiceImpl implements SysDictService {
                 .eq(SysDictDO::getDictCode, dictCode)
                 .ne(excludeId != null, SysDictDO::getId, excludeId);
         if (sysDictMapper.selectCount(wrapper) > 0) {
-            throw new BusinessException("该字典类型下字典编码已存在");
+            throw new BusinessException(I18nUtils.msg("system.dict.code.duplicate"));
         }
     }
 

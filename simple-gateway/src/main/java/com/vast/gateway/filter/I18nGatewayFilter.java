@@ -1,19 +1,21 @@
 package com.vast.gateway.filter;
 
 import com.vast.common.constant.HeaderConstants;
+import com.vast.common.util.LocaleUtils;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.stereotype.Component;
-import org.springframework.util.StringUtils;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
-import java.util.regex.Pattern;
+import java.util.Locale;
 
 /**
- * 国际化过滤器：从请求参数或 Accept-Language 头提取语言标签并透传下游。
+ * 国际化过滤器：按 {@code lang} 参数 &gt; {@code X-Lang} 请求头 &gt; {@code Accept-Language}
+ * 的顺序协商语言，通过 {@code X-Lang} 透传下游，并回写 {@code Content-Language}。
  *
  * @author hechenghao1998@foxmail.com
  * @since 1.0.0
@@ -21,24 +23,18 @@ import java.util.regex.Pattern;
 @Component
 public class I18nGatewayFilter implements GlobalFilter, Ordered {
 
-    private static final Pattern LANGUAGE_TAG_PATTERN = Pattern.compile("^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})*$");
-    private static final String LANGUAGE_SEPARATOR = ",";
-
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
-        String lang = exchange.getRequest().getQueryParams().getFirst(HeaderConstants.LANG_PARAM);
-        if (!StringUtils.hasText(lang)) {
-            String acceptLanguage = exchange.getRequest().getHeaders().getFirst(HeaderConstants.ACCEPT_LANGUAGE);
-            if (StringUtils.hasText(acceptLanguage)) {
-                lang = acceptLanguage.split(LANGUAGE_SEPARATOR)[0].trim();
-            }
-        }
-        if (StringUtils.hasText(lang) && LANGUAGE_TAG_PATTERN.matcher(lang).matches()) {
-            ServerHttpRequest request = exchange.getRequest().mutate()
-                    .header(HeaderConstants.LANG, lang)
-                    .build();
-            exchange = exchange.mutate().request(request).build();
-        }
+        Locale locale = LocaleUtils.resolve(
+                exchange.getRequest().getQueryParams().getFirst(HeaderConstants.LANG_PARAM),
+                exchange.getRequest().getHeaders().getFirst(HeaderConstants.LANG),
+                exchange.getRequest().getHeaders().getFirst(HeaderConstants.ACCEPT_LANGUAGE));
+        String lang = LocaleUtils.toHeaderValue(locale);
+        ServerHttpRequest request = exchange.getRequest().mutate()
+                .header(HeaderConstants.LANG, lang)
+                .build();
+        exchange = exchange.mutate().request(request).build();
+        exchange.getResponse().getHeaders().set(HttpHeaders.CONTENT_LANGUAGE, lang);
         return chain.filter(exchange);
     }
 

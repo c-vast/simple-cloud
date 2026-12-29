@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.vast.common.web.enums.ResultCode;
 import com.vast.common.web.exception.BusinessException;
 import com.vast.common.web.result.Result;
+import com.vast.common.web.util.I18nUtils;
 import com.vast.system.converter.SysDeptConverter;
 import com.vast.system.dto.SysDeptDTO;
 import com.vast.system.entity.SysDeptDO;
@@ -49,7 +50,7 @@ public class SysDeptServiceImpl implements SysDeptService {
             deptDO.setStatus(STATUS_NORMAL);
         }
         if (deptMapper.insert(deptDO) != INSERT_SUCCESS) {
-            throw new BusinessException("新增部门失败");
+            throw new BusinessException(I18nUtils.msg("system.dept.insert.failed"));
         }
     }
 
@@ -57,14 +58,14 @@ public class SysDeptServiceImpl implements SysDeptService {
     @Transactional(rollbackFor = Exception.class)
     public void update(SysDeptVO deptVO) {
         if (deptVO.getId() == null) {
-            throw new BusinessException("部门ID不能为空");
+            throw new BusinessException(I18nUtils.msg("system.dept.id.blank"));
         }
         if (deptVO.getParentId() != null && deptVO.getParentId().equals(deptVO.getId())) {
-            throw new BusinessException("父级部门不能是自己");
+            throw new BusinessException(I18nUtils.msg("system.dept.parent.self"));
         }
         SysDeptDO deptDO = deptConverter.toDO(deptVO);
         if (deptMapper.updateById(deptDO) != INSERT_SUCCESS) {
-            throw new BusinessException("更新部门失败");
+            throw new BusinessException(I18nUtils.msg("system.dept.update.failed"));
         }
     }
 
@@ -74,16 +75,17 @@ public class SysDeptServiceImpl implements SysDeptService {
         long childCount = deptMapper.selectCount(
                 new LambdaQueryWrapper<SysDeptDO>().eq(SysDeptDO::getParentId, id));
         if (childCount > 0) {
-            throw new BusinessException("存在子部门，不允许删除");
+            throw new BusinessException(I18nUtils.msg("system.dept.has.children"));
         }
         deptMapper.deleteById(id);
         roleDeptMapper.delete(new LambdaQueryWrapper<SysRoleDeptDO>().eq(SysRoleDeptDO::getDeptId, id));
         // 同步清理用户-部门关联，避免用户归属已删除部门
         Result<Void> result = userFeignClient.clearDept(id);
         if (result == null || !Boolean.TRUE.equals(result.getSuccess())) {
+            String detail = result == null || result.getMessage() == null
+                    ? "" : I18nUtils.msg("common.message.separator") + result.getMessage();
             throw new BusinessException(ResultCode.REMOTE_CALL_FAILED.getCode(),
-                    "清理用户部门关联失败"
-                            + (result == null || result.getMessage() == null ? "" : "：" + result.getMessage()));
+                    I18nUtils.msg("user.dept.link.clear.failed") + detail);
         }
     }
 

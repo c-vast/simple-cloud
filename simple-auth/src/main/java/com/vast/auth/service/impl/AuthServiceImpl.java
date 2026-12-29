@@ -9,6 +9,7 @@ import com.vast.common.util.PasswordUtils;
 import com.vast.common.web.enums.ResultCode;
 import com.vast.common.web.exception.BusinessException;
 import com.vast.common.web.result.Result;
+import com.vast.common.web.util.I18nUtils;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import lombok.extern.slf4j.Slf4j;
@@ -39,7 +40,7 @@ public class AuthServiceImpl implements AuthService {
     public LoginResultDTO login(String username, String password) {
         if (!StringUtils.hasText(username) || !StringUtils.hasText(password)
                 || username.length() > MAX_CREDENTIAL_LENGTH || password.length() > MAX_CREDENTIAL_LENGTH) {
-            throw new BusinessException("用户名或密码为空或不合法");
+            throw new BusinessException(I18nUtils.msg("auth.login.credential.invalid"));
         }
         Result<UserDTO> result = userFeignClient.getUser(username);
         if (!Boolean.TRUE.equals(result.getSuccess())) {
@@ -47,7 +48,7 @@ public class AuthServiceImpl implements AuthService {
         }
         UserDTO userDTO = result.getData();
         if (userDTO == null || !PasswordUtils.matches(password, userDTO.getPassword())) {
-            throw new BusinessException("用户名或密码错误");
+            throw new BusinessException(I18nUtils.msg("auth.login.failed"));
         }
 
         String token = jwtComponent.createAccessToken(userDTO.getId(), userDTO.getUsername());
@@ -63,14 +64,14 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public LoginResultDTO refreshToken(String refreshToken) {
         if (!StringUtils.hasText(refreshToken)) {
-            throw new BusinessException("刷新令牌不能为空");
+            throw new BusinessException(I18nUtils.msg("auth.refresh.token.blank"));
         }
         Claims claims;
         try {
             claims = jwtComponent.parseRefreshToken(refreshToken);
         } catch (JwtException e) {
             log.warn("解析刷新令牌失败", e);
-            throw new BusinessException(ResultCode.FAILURE.getCode(), "刷新令牌无效", e);
+            throw new BusinessException(ResultCode.FAILURE.getCode(), I18nUtils.msg("auth.refresh.token.invalid"), e);
         }
         String username = claims.getSubject();
         Long userId = claims.get(CLAIM_USER_ID, Long.class);

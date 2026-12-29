@@ -15,7 +15,7 @@ public class SysDeptVO extends BaseVO<Long> {
 
     private Long parentId;
 
-    @NotBlank(message = "部门名称不能为空", groups = {InsertValid.class, UpdateValid.class})
+    @NotBlank(message = "{validation.dept.name.not.blank}", groups = {InsertValid.class, UpdateValid.class})
     private String deptName;
 
     private Integer sortNo;

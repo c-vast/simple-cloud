@@ -6,6 +6,7 @@ import com.vast.common.web.annotation.OperationLog;
 import com.vast.common.web.annotation.RequirePermission;
 import com.vast.common.web.result.Result;
 import com.vast.common.web.result.ResultWrapper;
+import com.vast.common.web.util.I18nUtils;
 import com.vast.system.dto.SysDictDTO;
 import com.vast.system.service.SysDictService;
 import com.vast.system.vo.SysDictVO;
@@ -44,7 +45,7 @@ public class SysDictController {
     @RequirePermission("system:dict:translate")
     @PostMapping("/translate")
     public Result<String> translate(@RequestParam String dictType, @RequestParam String code) {
-        return ResultWrapper.success("翻译成功", sysDictService.translate(dictType, code));
+        return ResultWrapper.success(I18nUtils.msg("system.dict.translate.success"), sysDictService.translate(dictType, code));
     }
 
     @Operation(summary = "新增字典")

@@ -1,6 +1,9 @@
 package com.vast.common.web.enums;
 
+import com.vast.common.web.util.I18nUtils;
 import lombok.Getter;
+
+import java.util.Locale;
 
 /**
  * Copyright (C), 2020-2026, c-vast工作室
@@ -60,5 +63,33 @@ public enum ResultCode {
     ResultCode(int code, String message) {
         this.code = code;
         this.message = message;
+    }
+
+    /**
+     * 国际化消息码，对应 i18n/messages 中的 result.code.&lt;枚举名&gt;。
+     *
+     * @return 消息码
+     */
+    public String getMessageKey() {
+        return "result.code." + name();
+    }
+
+    /**
+     * 按指定语言获取消息。
+     *
+     * @param locale 语言环境
+     * @return 国际化消息
+     */
+    public String getMessage(Locale locale) {
+        return I18nUtils.msg(getMessageKey(), locale);
+    }
+
+    /**
+     * 按当前请求语言获取消息。
+     *
+     * @return 国际化消息
+     */
+    public String getLocalizedMessage() {
+        return I18nUtils.msg(getMessageKey());
     }
 }
