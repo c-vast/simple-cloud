@@ -1,6 +1,7 @@
 package com.vast.system.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.vast.system.converter.SysMenuConverter;
 import com.vast.system.dto.SysMenuDTO;
 import com.vast.system.dto.UserPermissionDTO;
 import com.vast.system.entity.SysMenuDO;
@@ -13,7 +14,6 @@ import com.vast.system.mapper.SysRoleMenuMapper;
 import com.vast.system.mapper.SysUserRoleMapper;
 import com.vast.system.service.SysPermissionService;
 import com.vast.system.util.MenuTreeUtils;
-import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
@@ -37,6 +37,8 @@ public class SysPermissionServiceImpl implements SysPermissionService {
     private SysRoleMenuMapper roleMenuMapper;
     @Autowired
     private SysMenuMapper menuMapper;
+    @Autowired
+    private SysMenuConverter menuConverter;
 
     @Override
     public UserPermissionDTO getUserPermissions(Long userId) {
@@ -79,7 +81,7 @@ public class SysPermissionServiceImpl implements SysPermissionService {
                         .in(SysMenuDO::getId, menuIds)
                         .eq(SysMenuDO::getStatus, STATUS_NORMAL)
                         .orderByAsc(SysMenuDO::getSortNo));
-        List<SysMenuDTO> menus = menuDOList.stream().map(this::convert).collect(Collectors.toList());
+        List<SysMenuDTO> menus = menuDOList.stream().map(menuConverter::toDTO).collect(Collectors.toList());
 
         // 5. 收集权限标识（去重）
         List<String> permissions = menus.stream()
@@ -92,11 +94,5 @@ public class SysPermissionServiceImpl implements SysPermissionService {
         // 6. 构建菜单树
         result.setMenus(MenuTreeUtils.buildTree(menus));
         return result;
-    }
-
-    private SysMenuDTO convert(SysMenuDO menuDO) {
-        SysMenuDTO dto = new SysMenuDTO();
-        BeanUtils.copyProperties(menuDO, dto);
-        return dto;
     }
 }

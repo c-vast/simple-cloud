@@ -5,13 +5,13 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.vast.common.web.audit.OperationLogQueryVO;
 import com.vast.common.web.audit.OperationLogRecord;
+import com.vast.system.converter.OperationLogConverter;
 import com.vast.system.elasticsearch.OperationLogSearchService;
 import com.vast.system.entity.SysOperationLogDO;
 import com.vast.system.mapper.SysOperationLogMapper;
 import com.vast.system.service.SysOperationLogService;
 import com.vast.system.vo.OperationLogExcelVO;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -43,14 +43,15 @@ public class SysOperationLogServiceImpl implements SysOperationLogService {
     /** Elasticsearch 全文检索服务；关闭 ES 或未启用时为空，仅保留数据库查询能力 */
     @Autowired(required = false)
     private OperationLogSearchService operationLogSearchService;
+    @Autowired
+    private OperationLogConverter operationLogConverter;
 
     @Override
     public void save(OperationLogRecord record) {
         if (record == null) {
             return;
         }
-        SysOperationLogDO logDO = new SysOperationLogDO();
-        BeanUtils.copyProperties(record, logDO);
+        SysOperationLogDO logDO = operationLogConverter.toDO(record);
         if (record.getOperatorId() != null) {
             try {
                 logDO.setOperatorId(Long.valueOf(record.getOperatorId()));
@@ -61,8 +62,7 @@ public class SysOperationLogServiceImpl implements SysOperationLogService {
         }
         operationLogMapper.insert(logDO);
         if (operationLogSearchService != null && logDO.getId() != null) {
-            OperationLogRecord indexRecord = new OperationLogRecord();
-            BeanUtils.copyProperties(record, indexRecord);
+            OperationLogRecord indexRecord = operationLogConverter.copy(record);
             indexRecord.setId(logDO.getId());
             indexRecord.setOperatorId(logDO.getOperatorId() == null ? null : String.valueOf(logDO.getOperatorId()));
             operationLogSearchService.index(indexRecord);
@@ -89,11 +89,7 @@ public class SysOperationLogServiceImpl implements SysOperationLogService {
         if (list == null || list.isEmpty()) {
             return new ArrayList<>();
         }
-        return list.stream().map(logDO -> {
-            OperationLogExcelVO excel = new OperationLogExcelVO();
-            BeanUtils.copyProperties(logDO, excel);
-            return excel;
-        }).collect(Collectors.toList());
+        return list.stream().map(operationLogConverter::toExcelVO).collect(Collectors.toList());
     }
 
     private LambdaQueryWrapper<SysOperationLogDO> buildWrapper(OperationLogQueryVO queryVO) {
@@ -114,10 +110,7 @@ public class SysOperationLogServiceImpl implements SysOperationLogService {
     }
 
     private OperationLogRecord toRecord(SysOperationLogDO logDO) {
-        OperationLogRecord record = new OperationLogRecord();
-        BeanUtils.copyProperties(logDO, record);
-        record.setOperatorId(logDO.getOperatorId() == null ? null : String.valueOf(logDO.getOperatorId()));
-        return record;
+        return operationLogConverter.toRecord(logDO);
     }
 
     @Override

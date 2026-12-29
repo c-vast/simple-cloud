@@ -12,6 +12,7 @@ import com.vast.common.web.context.BaseContextHandler;
 import com.vast.common.web.enums.ResultCode;
 import com.vast.common.web.exception.BusinessException;
 import com.vast.common.web.result.Result;
+import com.vast.user.converter.UserConverter;
 import com.vast.user.dto.UserDTO;
 import com.vast.user.dto.UserDetailDTO;
 import com.vast.user.entity.UserDO;
@@ -30,7 +31,6 @@ import com.vast.user.vo.UserQueryVO;
 import com.vast.user.vo.UserUpdateVO;
 import com.vast.user.vo.UserVO;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -80,6 +80,9 @@ public class UserServiceImpl implements UserService {
 
     @Autowired
     private RedisOperator redisOperator;
+
+    @Autowired
+    private UserConverter userConverter;
 
     /** 受保护账号（逗号分隔），禁止删除/禁用，默认保护内置超管账号 admin */
     @Value("${user.protected-usernames:admin}")
@@ -131,8 +134,10 @@ public class UserServiceImpl implements UserService {
 
         checkUnique(userVO.getUsername(), userVO.getMobile(), userVO.getEmail(), null);
 
-        UserDO userDO = new UserDO();
-        BeanUtils.copyProperties(userVO, userDO);
+        // addUser 传入 UserAddVO 时按运行时类型映射 deptId，与原 BeanUtils 行为一致
+        UserDO userDO = userVO instanceof UserAddVO
+                ? userConverter.toAddDO((UserAddVO) userVO)
+                : userConverter.toDO(userVO);
         assertDeptExists(userDO.getDeptId());
         // 密码加密存储（DB 与 Redis 缓存均保存密文）
         userDO.setPassword(PasswordUtils.encode(userVO.getPassword()));
@@ -163,9 +168,7 @@ public class UserServiceImpl implements UserService {
             throw new BusinessException("未找到用户");
         }
         // 供 auth 登录校验密码，保留密文密码
-        UserDTO userDTO = new UserDTO();
-        BeanUtils.copyProperties(userDO, userDTO);
-        return userDTO;
+        return userConverter.toDTO(userDO);
     }
 
     @Override
@@ -184,14 +187,14 @@ public class UserServiceImpl implements UserService {
         Page<UserDO> result = userMapper.selectPage(pages, buildUserQueryWrapper(queryVO));
         Page<UserDetailDTO> dtoPage = new Page<>(result.getCurrent(), result.getSize(), result.getTotal());
         dtoPage.setRecords(result.getRecords().stream()
-                .map(this::convertToDetail)
+                .map(userConverter::toDetailDTO)
                 .collect(Collectors.toList()));
         return dtoPage;
     }
 
     @Override
     public UserDetailDTO getUserDetail(Long id) {
-        return convertToDetail(userMapper.selectById(id));
+        return userConverter.toDetailDTO(userMapper.selectById(id));
     }
 
     @Override
@@ -240,8 +243,7 @@ public class UserServiceImpl implements UserService {
         checkUnique(null, userUpdateVO.getMobile(), userUpdateVO.getEmail(), userUpdateVO.getId());
         assertDeptExists(userUpdateVO.getDeptId());
 
-        UserDO userDO = new UserDO();
-        BeanUtils.copyProperties(userUpdateVO, userDO);
+        UserDO userDO = userConverter.toDO(userUpdateVO);
         if (userUpdateVO.getEnable() == null) {
             userDO.setEnable(old.getEnable());
         }
@@ -357,11 +359,8 @@ public class UserServiceImpl implements UserService {
         List<UserDO> userDOList = userMapper.selectList(buildUserQueryWrapper(queryVO));
         List<UserExcelVO> result = new ArrayList<>(userDOList.size());
         for (UserDO userDO : userDOList) {
-            UserExcelVO userExcel = new UserExcelVO();
-            BeanUtils.copyProperties(userDO, userExcel);
-            // 密码属于敏感信息，不导出
-            userExcel.setPassword(null);
-            result.add(userExcel);
+            // 密码属于敏感信息，不导出（映射器中已忽略）
+            result.add(userConverter.toExcelVO(userDO));
         }
         return result;
     }
@@ -390,10 +389,7 @@ public class UserServiceImpl implements UserService {
         if (userDO == null) {
             return null;
         }
-        UserDTO userDTO = new UserDTO();
-        BeanUtils.copyProperties(userDO, userDTO);
-        userDTO.setPassword(null);
-        return userDTO;
+        return userConverter.toPublicDTO(userDO);
     }
 
     @Override
@@ -404,10 +400,7 @@ public class UserServiceImpl implements UserService {
         List<UserDO> userDOList = userMapper.selectBatchIds(ids);
         List<UserDTO> result = new ArrayList<>(userDOList.size());
         for (UserDO userDO : userDOList) {
-            UserDTO userDTO = new UserDTO();
-            BeanUtils.copyProperties(userDO, userDTO);
-            userDTO.setPassword(null);
-            result.add(userDTO);
+            result.add(userConverter.toPublicDTO(userDO));
         }
         return result;
     }
@@ -545,14 +538,5 @@ public class UserServiceImpl implements UserService {
         }
         redisOperator.hashDel(CACHE_KEY_USERNAME, userDO.getUsername());
         redisOperator.hashDel(CACHE_KEY_USER_ID, String.valueOf(userDO.getId()));
-    }
-
-    private UserDetailDTO convertToDetail(UserDO userDO) {
-        if (userDO == null) {
-            return null;
-        }
-        UserDetailDTO dto = new UserDetailDTO();
-        BeanUtils.copyProperties(userDO, dto);
-        return dto;
     }
 }

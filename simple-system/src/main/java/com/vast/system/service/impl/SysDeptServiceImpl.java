@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.vast.common.web.enums.ResultCode;
 import com.vast.common.web.exception.BusinessException;
 import com.vast.common.web.result.Result;
+import com.vast.system.converter.SysDeptConverter;
 import com.vast.system.dto.SysDeptDTO;
 import com.vast.system.entity.SysDeptDO;
 import com.vast.system.entity.SysRoleDeptDO;
@@ -12,7 +13,6 @@ import com.vast.system.mapper.SysDeptMapper;
 import com.vast.system.mapper.SysRoleDeptMapper;
 import com.vast.system.service.SysDeptService;
 import com.vast.system.vo.SysDeptVO;
-import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,12 +38,13 @@ public class SysDeptServiceImpl implements SysDeptService {
     private SysRoleDeptMapper roleDeptMapper;
     @Autowired
     private UserFeignClient userFeignClient;
+    @Autowired
+    private SysDeptConverter deptConverter;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void save(SysDeptVO deptVO) {
-        SysDeptDO deptDO = new SysDeptDO();
-        BeanUtils.copyProperties(deptVO, deptDO);
+        SysDeptDO deptDO = deptConverter.toDO(deptVO);
         if (deptDO.getStatus() == null) {
             deptDO.setStatus(STATUS_NORMAL);
         }
@@ -61,8 +62,7 @@ public class SysDeptServiceImpl implements SysDeptService {
         if (deptVO.getParentId() != null && deptVO.getParentId().equals(deptVO.getId())) {
             throw new BusinessException("父级部门不能是自己");
         }
-        SysDeptDO deptDO = new SysDeptDO();
-        BeanUtils.copyProperties(deptVO, deptDO);
+        SysDeptDO deptDO = deptConverter.toDO(deptVO);
         if (deptMapper.updateById(deptDO) != INSERT_SUCCESS) {
             throw new BusinessException("更新部门失败");
         }
@@ -90,14 +90,14 @@ public class SysDeptServiceImpl implements SysDeptService {
     @Override
     public SysDeptDTO getById(Long id) {
         SysDeptDO deptDO = deptMapper.selectById(id);
-        return convert(deptDO);
+        return deptConverter.toDTO(deptDO);
     }
 
     @Override
     public List<SysDeptDTO> listTree() {
         List<SysDeptDO> deptDOList = deptMapper.selectList(
                 new LambdaQueryWrapper<SysDeptDO>().orderByAsc(SysDeptDO::getSortNo));
-        List<SysDeptDTO> all = deptDOList.stream().map(this::convert).collect(Collectors.toList());
+        List<SysDeptDTO> all = deptDOList.stream().map(deptConverter::toDTO).collect(Collectors.toList());
         return buildTree(all);
     }
 
@@ -133,14 +133,5 @@ public class SysDeptServiceImpl implements SysDeptService {
                 fillChildren(children, childrenMap);
             }
         }
-    }
-
-    private SysDeptDTO convert(SysDeptDO deptDO) {
-        if (deptDO == null) {
-            return null;
-        }
-        SysDeptDTO dto = new SysDeptDTO();
-        BeanUtils.copyProperties(deptDO, dto);
-        return dto;
     }
 }

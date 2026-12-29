@@ -3,12 +3,12 @@ package com.vast.system.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.vast.common.redis.component.RedisOperator;
 import com.vast.common.web.exception.BusinessException;
+import com.vast.system.converter.SysDictConverter;
 import com.vast.system.dto.SysDictDTO;
 import com.vast.system.entity.SysDictDO;
 import com.vast.system.mapper.SysDictMapper;
 import com.vast.system.service.SysDictService;
 import com.vast.system.vo.SysDictVO;
-import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +41,8 @@ public class SysDictServiceImpl implements SysDictService {
 
     @Autowired
     private RedisOperator redisOperator;
+    @Autowired
+    private SysDictConverter dictConverter;
 
     @Override
     public String translate(String dictType, String code) {
@@ -52,14 +54,14 @@ public class SysDictServiceImpl implements SysDictService {
 
     @Override
     public SysDictDTO getById(Long id) {
-        return convert(sysDictMapper.selectById(id));
+        return dictConverter.toDTO(sysDictMapper.selectById(id));
     }
 
     @Override
     public List<SysDictDTO> listAll() {
         List<SysDictDO> dictDOList = sysDictMapper.selectList(
                 new LambdaQueryWrapper<SysDictDO>().orderByAsc(SysDictDO::getDictType, SysDictDO::getSortNo));
-        return dictDOList.stream().map(this::convert).collect(Collectors.toList());
+        return dictDOList.stream().map(dictConverter::toDTO).collect(Collectors.toList());
     }
 
     @Override
@@ -68,7 +70,7 @@ public class SysDictServiceImpl implements SysDictService {
                 new LambdaQueryWrapper<SysDictDO>()
                         .eq(SysDictDO::getDictType, dictType)
                         .orderByAsc(SysDictDO::getSortNo));
-        return dictDOList.stream().map(this::convert).collect(Collectors.toList());
+        return dictDOList.stream().map(dictConverter::toDTO).collect(Collectors.toList());
     }
 
     @Override
@@ -85,8 +87,7 @@ public class SysDictServiceImpl implements SysDictService {
     @Transactional(rollbackFor = Exception.class)
     public void save(SysDictVO dictVO) {
         checkCodeUnique(dictVO.getDictType(), dictVO.getDictCode(), null);
-        SysDictDO dictDO = new SysDictDO();
-        BeanUtils.copyProperties(dictVO, dictDO);
+        SysDictDO dictDO = dictConverter.toDO(dictVO);
         if (dictDO.getStatus() == null) {
             dictDO.setStatus(STATUS_NORMAL);
         }
@@ -107,8 +108,7 @@ public class SysDictServiceImpl implements SysDictService {
             throw new BusinessException("字典不存在");
         }
         checkCodeUnique(dictVO.getDictType(), dictVO.getDictCode(), dictVO.getId());
-        SysDictDO dictDO = new SysDictDO();
-        BeanUtils.copyProperties(dictVO, dictDO);
+        SysDictDO dictDO = dictConverter.toDO(dictVO);
         if (sysDictMapper.updateById(dictDO) != INSERT_SUCCESS) {
             throw new BusinessException("更新字典失败");
         }
@@ -138,8 +138,7 @@ public class SysDictServiceImpl implements SysDictService {
         Set<String> affectedTypes = new HashSet<>(dictVOList.size());
         for (SysDictVO dictVO : dictVOList) {
             checkCodeUnique(dictVO.getDictType(), dictVO.getDictCode(), null);
-            SysDictDO dictDO = new SysDictDO();
-            BeanUtils.copyProperties(dictVO, dictDO);
+            SysDictDO dictDO = dictConverter.toDO(dictVO);
             if (dictDO.getStatus() == null) {
                 dictDO.setStatus(STATUS_NORMAL);
             }
@@ -222,14 +221,5 @@ public class SysDictServiceImpl implements SysDictService {
         String key = DICT_KEY_PREFIX + dictType;
         redisOperator.del(key);
         getDictMap(dictType);
-    }
-
-    private SysDictDTO convert(SysDictDO dictDO) {
-        if (dictDO == null) {
-            return null;
-        }
-        SysDictDTO dto = new SysDictDTO();
-        BeanUtils.copyProperties(dictDO, dto);
-        return dto;
     }
 }

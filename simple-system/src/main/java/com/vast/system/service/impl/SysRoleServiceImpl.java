@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.vast.common.web.exception.BusinessException;
 import com.vast.common.web.result.Result;
 import com.vast.system.component.PermissionCacheInvalidator;
+import com.vast.system.converter.SysRoleConverter;
 import com.vast.system.dto.SysRoleDTO;
 import com.vast.system.dto.UserDTO;
 import com.vast.system.entity.SysDeptDO;
@@ -22,7 +23,6 @@ import com.vast.system.vo.DeptRoleAssignVO;
 import com.vast.system.vo.RoleAssignVO;
 import com.vast.system.vo.SysRoleVO;
 import com.vast.system.vo.UserRoleAssignVO;
-import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,13 +55,14 @@ public class SysRoleServiceImpl implements SysRoleService {
     private UserFeignClient userFeignClient;
     @Autowired
     private PermissionCacheInvalidator cacheInvalidator;
+    @Autowired
+    private SysRoleConverter roleConverter;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void save(SysRoleVO roleVO) {
         checkCodeUnique(roleVO.getRoleCode(), null);
-        SysRoleDO roleDO = new SysRoleDO();
-        BeanUtils.copyProperties(roleVO, roleDO);
+        SysRoleDO roleDO = roleConverter.toDO(roleVO);
         if (roleDO.getStatus() == null) {
             roleDO.setStatus(STATUS_NORMAL);
         }
@@ -77,8 +78,7 @@ public class SysRoleServiceImpl implements SysRoleService {
             throw new BusinessException("角色ID不能为空");
         }
         checkCodeUnique(roleVO.getRoleCode(), roleVO.getId());
-        SysRoleDO roleDO = new SysRoleDO();
-        BeanUtils.copyProperties(roleVO, roleDO);
+        SysRoleDO roleDO = roleConverter.toDO(roleVO);
         if (roleMapper.updateById(roleDO) != INSERT_SUCCESS) {
             throw new BusinessException("更新角色失败");
         }
@@ -316,11 +316,6 @@ public class SysRoleServiceImpl implements SysRoleService {
     }
 
     private SysRoleDTO convert(SysRoleDO roleDO) {
-        if (roleDO == null) {
-            return null;
-        }
-        SysRoleDTO dto = new SysRoleDTO();
-        BeanUtils.copyProperties(roleDO, dto);
-        return dto;
+        return roleConverter.toDTO(roleDO);
     }
 }
