@@ -18,5 +18,5 @@ public interface OperationLogFeignClient {
     Result<Void> report(@RequestBody OperationLogRecord record);
 
     @PostMapping("/listInternal")
-    Page<OperationLogRecord> listInternal(@RequestBody OperationLogQueryVO queryVO);
+    Result<Page<OperationLogRecord>> listInternal(@RequestBody OperationLogQueryVO queryVO);
 }

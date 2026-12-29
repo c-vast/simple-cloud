@@ -1,5 +1,6 @@
 package com.vast.user.feign;
 
+import com.vast.common.web.result.Result;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -16,5 +17,5 @@ public interface SysDeptFeignClient {
      * 查询指定ID中实际存在的部门ID列表。
      */
     @GetMapping("/listExistingIds")
-    List<Long> listExistingIds(@RequestParam("ids") List<Long> ids);
+    Result<List<Long>> listExistingIds(@RequestParam("ids") List<Long> ids);
 }

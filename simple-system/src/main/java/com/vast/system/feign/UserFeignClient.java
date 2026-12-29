@@ -17,10 +17,10 @@ import java.util.List;
 public interface UserFeignClient {
 
     @GetMapping("/getUserById")
-    UserDTO getUserById(@RequestParam("id") Long id);
+    Result<UserDTO> getUserById(@RequestParam("id") Long id);
 
     @GetMapping("/listUsersByIds")
-    List<UserDTO> listUsersByIds(@RequestParam("ids") List<Long> ids);
+    Result<List<UserDTO>> listUsersByIds(@RequestParam("ids") List<Long> ids);
 
     @PostMapping("/clearDept")
     Result<Void> clearDept(@RequestParam("deptId") Long deptId);

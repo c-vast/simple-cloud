@@ -2,6 +2,7 @@ package com.vast.system.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.vast.common.web.exception.BusinessException;
+import com.vast.common.web.result.Result;
 import com.vast.system.component.PermissionCacheInvalidator;
 import com.vast.system.dto.SysRoleDTO;
 import com.vast.system.dto.UserDTO;
@@ -128,7 +129,12 @@ public class SysRoleServiceImpl implements SysRoleService {
             return new ArrayList<>();
         }
         List<Long> userIds = relations.stream().map(SysUserRoleDO::getUserId).collect(Collectors.toList());
-        return userFeignClient.listUsersByIds(userIds);
+        Result<List<UserDTO>> result = userFeignClient.listUsersByIds(userIds);
+        if (result == null || !Boolean.TRUE.equals(result.getSuccess())) {
+            throw new BusinessException("查询角色关联用户失败"
+                    + (result == null || result.getMessage() == null ? "" : "：" + result.getMessage()));
+        }
+        return result.getData() == null ? new ArrayList<>() : result.getData();
     }
 
     @Override

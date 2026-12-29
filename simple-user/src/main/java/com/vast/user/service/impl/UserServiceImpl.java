@@ -414,7 +414,12 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public Page<OperationLogRecord> listOperationLogs(OperationLogQueryVO queryVO) {
-        return operationLogFeignClient.listInternal(queryVO);
+        Result<Page<OperationLogRecord>> result = operationLogFeignClient.listInternal(queryVO);
+        if (result == null || !Boolean.TRUE.equals(result.getSuccess())) {
+            throw new BusinessException("查询操作审计日志失败"
+                    + (result == null || result.getMessage() == null ? "" : "：" + result.getMessage()));
+        }
+        return result.getData();
     }
 
     private LambdaQueryWrapper<UserDO> buildUserQueryWrapper(UserQueryVO queryVO) {
@@ -433,8 +438,12 @@ public class UserServiceImpl implements UserService {
         if (deptId == null) {
             return;
         }
-        List<Long> existingIds = sysDeptFeignClient.listExistingIds(Collections.singletonList(deptId));
-        if (CollectionUtils.isEmpty(existingIds)) {
+        Result<List<Long>> result = sysDeptFeignClient.listExistingIds(Collections.singletonList(deptId));
+        if (result == null || !Boolean.TRUE.equals(result.getSuccess())) {
+            throw new BusinessException("校验部门失败"
+                    + (result == null || result.getMessage() == null ? "" : "：" + result.getMessage()));
+        }
+        if (CollectionUtils.isEmpty(result.getData())) {
             throw new BusinessException("部门不存在");
         }
     }

@@ -115,7 +115,8 @@ audit:
       shards: 1
       replicas: 0
       # 分词器：安装 IK 插件(elasticsearch-analysis-ik-7.17.15)后可改为 ik_max_word
-      analyzer: standard
+#      analyzer: standard
+      analyzer: ik_max_word
       sync-historical-days: 90
       sync-batch-size: 500
 
