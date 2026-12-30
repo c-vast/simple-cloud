@@ -77,6 +77,13 @@ public class SysRoleController {
         return roleService.listUsersByRoleId(roleId);
     }
 
+    @Operation(summary = "按角色ID列表查询关联用户ID（内部服务调用）")
+    @DisableOperationLog
+    @GetMapping("/listUserIdsByRoleIds")
+    public Result<List<Long>> listUserIdsByRoleIds(@RequestParam List<Long> roleIds) {
+        return ResultWrapper.success(roleService.listUserIdsByRoleIds(roleIds));
+    }
+
     @Operation(summary = "给用户分配角色")
     @OperationLog(module = "角色管理", action = "给用户分配角色")
     @PostMapping("/assignUsers")

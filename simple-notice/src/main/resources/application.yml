@@ -1,0 +1,120 @@
+server:
+  port: 8092
+
+# Feign 整合 CircuitBreaker 降级
+feign:
+  circuitbreaker:
+    enabled: true
+
+spring:
+  messages:
+    basename: i18n/messages
+    encoding: UTF-8
+    cache-duration: 1h
+    fallback-to-system-locale: false
+  application:
+    name: simple-notice
+  profiles:
+    active: dev
+  cloud:
+    sentinel:
+      transport:
+        dashboard: localhost:8888
+        port: 8719
+      eager: true
+    circuitbreaker:
+      sentinel:
+        enabled: true
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+      config:
+        server-addr: 127.0.0.1:8848
+        file-extension: yml
+        shared-configs:
+          - application-${spring.profiles.active}.${spring.cloud.nacos.config.file-extension}
+  datasource:
+    type: com.alibaba.druid.pool.DruidDataSource
+    url: jdbc:mysql://127.0.0.1:3306/simple_notice?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=UTC
+    username: root
+    password: root
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    druid:
+      initial-size: 5
+      min-idle: 5
+      max-active: 20
+      max-wait: 60000
+      time-between-eviction-runs-millis: 60000
+      min-evictable-idle-time-millis: 300000
+      validation-query: SELECT 1
+      test-while-idle: true
+      test-on-borrow: false
+      test-on-return: false
+      pool-prepared-statements: true
+      max-pool-prepared-statement-per-connection-size: 20
+      filters: stat,wall,slf4j
+  redis:
+    host: 127.0.0.1
+    port: 6379
+    password:
+    database: 0
+    timeout: 3000ms
+    lettuce:
+      pool:
+        max-active: 16
+        max-idle: 8
+        min-idle: 2
+        max-wait: 1000ms
+  cache:
+    type: redis
+    redis:
+      time-to-live: 3600000
+      cache-null-values: false
+
+mybatis-plus:
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      logic-delete-field: deleted
+
+springdoc:
+  api-docs:
+    enabled: true
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+knife4j:
+  enable: true
+  setting:
+    language: zh_cn
+
+# 通知公告模块配置
+notice:
+  publish:
+    # 每分钟检查一次到点的定时发布公告
+    schedule-cron: 0 */1 * * * ?
+  expire:
+    # 每分钟将超过有效期的已发布公告标记为已过期
+    cron: 0 */1 * * * ?
+  push:
+    email:
+      # 开启前需配置 spring.mail.host / port / username / password
+      enabled: false
+      from:
+    sms:
+      # 开启前需注册 NoticeSmsGateway 自定义实现 Bean
+      enabled: false
+    sse:
+      heartbeat-ms: 30000
+    retry:
+      max-attempts: 5
+      base-seconds: 60
+      max-interval-seconds: 1800
+      batch-size: 200
+      cron: 0/30 * * * * ?
+
+logging:
+  file:
+    path: logs

@@ -14,6 +14,7 @@ import com.vast.common.web.exception.BusinessException;
 import com.vast.common.web.result.Result;
 import com.vast.common.web.util.I18nUtils;
 import com.vast.user.converter.UserConverter;
+import com.vast.user.dto.NoticeUserDTO;
 import com.vast.user.dto.UserDTO;
 import com.vast.user.dto.UserDetailDTO;
 import com.vast.user.entity.UserDO;
@@ -404,6 +405,25 @@ public class UserServiceImpl implements UserService {
         List<UserDTO> result = new ArrayList<>(userDOList.size());
         for (UserDO userDO : userDOList) {
             result.add(userConverter.toPublicDTO(userDO));
+        }
+        return result;
+    }
+
+    @Override
+    public List<NoticeUserDTO> listNoticeUsers() {
+        List<UserDO> userDOList = userMapper.selectList(
+                new LambdaQueryWrapper<UserDO>().eq(UserDO::getEnable, 1));
+        List<NoticeUserDTO> result = new ArrayList<>(userDOList.size());
+        for (UserDO userDO : userDOList) {
+            NoticeUserDTO dto = new NoticeUserDTO();
+            dto.setId(userDO.getId());
+            dto.setUsername(userDO.getUsername());
+            dto.setNickname(userDO.getNickname());
+            dto.setEmail(userDO.getEmail());
+            dto.setMobile(userDO.getMobile());
+            dto.setDeptId(userDO.getDeptId());
+            dto.setEnable(userDO.getEnable());
+            result.add(dto);
         }
         return result;
     }

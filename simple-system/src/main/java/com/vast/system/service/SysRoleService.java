@@ -70,6 +70,11 @@ public interface SysRoleService {
     List<UserDTO> listUsersByRoleId(Long roleId);
 
     /**
+     * 按多个角色ID查询关联的用户ID列表（供通知公告服务解析角色发布范围）。
+     */
+    List<Long> listUserIdsByRoleIds(List<Long> roleIds);
+
+    /**
      * 给用户分配角色（先删后插）。
      *
      * @param assignVO 角色分配信息

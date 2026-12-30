@@ -13,6 +13,7 @@ import com.vast.common.web.enums.ResultCode;
 import com.vast.common.web.result.Result;
 import com.vast.common.web.result.ResultWrapper;
 import com.vast.common.web.util.I18nUtils;
+import com.vast.user.dto.NoticeUserDTO;
 import com.vast.user.dto.UserDTO;
 import com.vast.user.dto.UserDetailDTO;
 import com.vast.user.entity.UserDO;
@@ -182,6 +183,13 @@ public class UserController {
     @GetMapping("/listUsersByIds")
     public List<UserDTO> listUsersByIds(@RequestParam List<Long> ids) {
         return userService.listUsersByIds(ids);
+    }
+
+    @Operation(summary = "查询全部启用用户联系人（通知公告推送内部调用，不脱敏）")
+    @DisableOperationLog
+    @GetMapping("/listNoticeUsers")
+    public List<NoticeUserDTO> listNoticeUsers() {
+        return userService.listNoticeUsers();
     }
 
     @Operation(summary = "导入用户")

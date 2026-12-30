@@ -140,6 +140,16 @@ public class SysRoleServiceImpl implements SysRoleService {
     }
 
     @Override
+    public List<Long> listUserIdsByRoleIds(List<Long> roleIds) {
+        if (CollectionUtils.isEmpty(roleIds)) {
+            return new ArrayList<>();
+        }
+        List<SysUserRoleDO> relations = userRoleMapper.selectList(
+                new LambdaQueryWrapper<SysUserRoleDO>().in(SysUserRoleDO::getRoleId, roleIds));
+        return relations.stream().map(SysUserRoleDO::getUserId).distinct().collect(Collectors.toList());
+    }
+
+    @Override
     @Transactional(rollbackFor = Exception.class)
     public void assignUsers(RoleAssignVO assignVO) {
         Long roleId = assignVO.getRoleId();

@@ -49,7 +49,8 @@ simple-cloud/
 ├── README.md                                  # 项目说明
 ├── sql/                                       # 数据库初始化脚本
 │   ├── sys_sql.sql                            # simple_sys：菜单、角色、部门、字典、操作日志等
-│   └── user_sql.sql                           # simple_user：用户相关表与初始化数据
+│   ├── user_sql.sql                           # simple_user：用户相关表与初始化数据
+│   └── notice_sql.sql                         # simple_notice：通知公告表 + simple_sys 菜单权限
 ├── simple-common/                             # 公共能力聚合模块（packaging=pom）
 │   ├── pom.xml
 │   ├── simple-common-base/                    # 基础模型：BaseDO、BaseLogicDO、BaseDTO、BaseVO
@@ -64,6 +65,7 @@ simple-cloud/
 ├── simple-gateway/                            # API 网关（8080）
 ├── simple-auth/                               # 认证服务（8081）
 ├── simple-system/                             # 系统服务（8091）
+├── simple-notice/                             # 通知公告服务（8092）
 ├── simple-user/                               # 用户服务（8101）
 └── simple-service/                            # 业务服务占位模块，供后续扩展
 ```
@@ -75,10 +77,11 @@ simple-cloud/
 | `simple-gateway` | 8080 | 统一入口：路由转发、JWT 鉴权、权限过滤、国际化、跨域、统一异常处理、Knife4j 网关聚合 |
 | `simple-auth` | 8081 | 认证服务：登录、刷新 Token，通过 OpenFeign 调用 `simple-user` 校验用户 |
 | `simple-system` | 8091 | 系统服务：菜单、角色、部门、字典、操作日志与权限数据查询 |
+| `simple-notice` | 8092 | 通知公告服务：公告管理、即时推送、订阅偏好与失败重试 |
 | `simple-user` | 8101 | 用户服务：用户管理、密码管理、Excel 导入导出 |
 | `simple-service` | - | 预留的业务模块，当前仅包含 `pom.xml` |
 
-网关当前路由（均配置 `StripPrefix=2`）：`/api/users/**` → `simple-user`、`/api/auths/**` → `simple-auth`、`/api/systems/**` → `simple-system`。
+网关当前路由（均配置 `StripPrefix=2`）：`/api/users/**` → `simple-user`、`/api/auths/**` → `simple-auth`、`/api/systems/**` → `simple-system`、`/api/notices/**` → `simple-notice`。
 
 ### 业务服务内部包结构
 
@@ -196,3 +199,61 @@ java -jar simple-auth.jar --logging.file.path=/var/log/simple-cloud
 ```
 
 如需针对单个服务定制级别或 Appender，可在该服务 `src/main/resources` 下新增 `logback-spring.xml`，会优先于公共模块中的同名配置被加载。
+
+## 通知公告服务（simple-notice）
+
+独立的通知公告微服务（端口 8092，代码位于 `simple-notice` 的 `com.vast.notice` 包下），使用独立数据库 `simple_notice`。初始化脚本为 `sql/notice_sql.sql`（创建 `simple_notice` 库及公告表、送达表、订阅偏好表、推送日志表，并在 `simple_sys` 中写入菜单权限 3301-3307）。服务通过 Feign 调用 `simple-user` 获取启用用户联系人、调用 `simple-system` 解析角色关联用户及上报审计日志。
+
+### 核心能力
+
+- **公告生命周期**：草稿创建/编辑/删除、发布、定时发布（生效开始时间在未来自动进入 `SCHEDULED`）、撤回、过期（`EXPIRED`）。已发布公告不允许再编辑。
+- **分类与优先级**：分类 `SYSTEM` / `BUSINESS` / `MAINTENANCE` / `SECURITY` / `ACTIVITY`；优先级 `1紧急 2重要 3普通 4低`，支持置顶。
+- **发布范围**：`ALL` 全员、`USER` 指定用户、`ROLE` 指定角色分组、`DEPT` 指定部门分组；发布时通过 `simple-user` 的 `/user/listNoticeUsers` 与 `simple-system` 的 `/sysRole/listUserIdsByRoleIds` 内部接口解析启用用户并生成送达记录快照。
+- **推送渠道**：`IN_APP` 站内消息、`EMAIL` 邮件、`SMS` 短信，渠道发送器实现 `NoticeChannelSender` 即可扩展；默认仅启用站内消息，邮件/短信需显式开启并配置。
+- **即时推送**：发布后通过 Redis Pub/Sub (`simple:notice:realtime`) 跨实例广播，前端订阅 SSE 流 `GET /api/notices/notice/my/stream` 即可第一时间收到 `PUSH` / `REVOKE` 事件；Redis 不可用时自动降级为本机广播，并提供未读数轮询接口兜底。
+- **订阅偏好**：按分类（含 `*` 全局默认）配置 `enabled`、`inApp`、`email`、`sms`；解析优先级为「用户+分类 > 用户+全局 > 系统默认（仅站内）」，推送前按偏好过滤渠道。
+- **已读/未读跟踪**：`t_notice_receipt` 按 `(announcement_id, user_id)` 唯一记录送达、已读时间与各渠道推送明细；未读数仅统计当前有效公告。
+- **有效期与历史检索**：管理端支持标题/正文关键词、分类、优先级、状态、范围、发布时间组合筛选；用户端默认仅查询有效期内公告，`history=true` 可检索已过期历史公告。
+- **容错与重试**：每个渠道的每次尝试写入 `t_notice_push_log`；失败记录按指数退避（`base * 2^(attempt-1)`，上限 `max-interval-seconds`）由定时任务重试，最多 `max-attempts` 次后置为 `EXHAUSTED`；仅重试失败渠道，支持管理端手动触发重试。
+
+### 主要接口（经网关 `/api/notices/notice/**` 访问）
+
+| 接口 | 说明 | 权限 |
+|---|---|---|
+| `POST /notice/create`、`/update`、`/remove` | 公告草稿新增、编辑、删除 | `notice:announcement:save/update/remove` |
+| `POST /notice/publish?id=`、`/revoke?id=` | 发布（或定时发布）、撤回 | `notice:announcement:publish/revoke` |
+| `GET /notice/list?keyword=&category=&status=&page=&size=` | 历史公告分页检索 | `notice:announcement:list` |
+| `GET /notice/getById?id=`、`/stats?id=` | 公告详情、送达/已读/推送统计 | `notice:announcement:list` |
+| `POST /notice/retryPush?announcementId=&receiptId=` | 手动重试失败推送 | `notice:announcement:retry` |
+| `GET /notice/my/list?readStatus=&history=&keyword=` | 我的公告分页查询 | 登录后可用 |
+| `GET /notice/my/unreadCount`、`POST /notice/my/read`、`/readAll` | 未读数与已读标记 | 登录后可用 |
+| `GET /notice/my/stream` | SSE 即时推送长连接 | 登录后可用 |
+| `GET /notice/my/subscriptions`、`POST /notice/my/subscriptions` | 查询/批量保存订阅偏好 | 登录后可用 |
+
+### 邮件与短信配置
+
+邮件推送默认关闭；开启时在 `simple-notice/src/main/resources/application.yml` 配置：
+
+```yaml
+spring:
+  mail:
+    host: smtp.example.com
+    port: 465
+    username: your-account
+    password: your-password
+    properties:
+      mail:
+        smtp:
+          ssl:
+            enable: true
+notice:
+  push:
+    email:
+      enabled: true
+      from: your-account@example.com
+    sms:
+      enabled: true
+```
+
+短信推送需提供自定义 `com.vast.notice.push.NoticeSmsGateway` Bean（默认实现仅打印日志），并将 `notice.push.sms.enabled` 设为 `true`。
+

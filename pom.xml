@@ -13,6 +13,7 @@
         <module>simple-gateway</module>
         <module>simple-auth</module>
         <module>simple-system</module>
+        <module>simple-notice</module>
         <module>simple-service</module>
         <module>simple-user</module>
     </modules>

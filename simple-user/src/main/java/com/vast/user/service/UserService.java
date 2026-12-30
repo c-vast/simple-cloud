@@ -3,6 +3,7 @@ package com.vast.user.service;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.vast.common.web.audit.OperationLogQueryVO;
 import com.vast.common.web.audit.OperationLogRecord;
+import com.vast.user.dto.NoticeUserDTO;
 import com.vast.user.dto.UserDTO;
 import com.vast.user.dto.UserDetailDTO;
 import com.vast.user.entity.UserDO;
@@ -122,6 +123,11 @@ public interface UserService {
      * 根据用户ID列表批量查询用户（供其他服务通过 Feign 调用）。
      */
     List<UserDTO> listUsersByIds(List<Long> ids);
+
+    /**
+     * 查询全部启用用户的联系人信息（供通知公告推送内部调用，不脱敏）。
+     */
+    List<NoticeUserDTO> listNoticeUsers();
 
     /**
      * 按条件分页查询操作审计日志（转发至 simple-system 统一查询）。

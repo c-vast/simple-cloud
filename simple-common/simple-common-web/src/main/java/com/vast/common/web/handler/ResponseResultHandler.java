@@ -10,7 +10,9 @@ import org.springframework.http.converter.HttpMessageConverter;
 import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServerHttpResponse;
 import org.springframework.web.bind.annotation.ControllerAdvice;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 import java.util.TreeMap;
 
@@ -30,7 +32,9 @@ public class ResponseResultHandler implements ResponseBodyAdvice<Object> {
     public boolean supports(MethodParameter methodParameter, Class<? extends HttpMessageConverter<?>> aClass) {
         Class<?> returnTypeClass = methodParameter.getParameterType();
         return !Result.class.isAssignableFrom(returnTypeClass)
-                && !ResponseEntity.class.isAssignableFrom(returnTypeClass);
+                && !ResponseEntity.class.isAssignableFrom(returnTypeClass)
+                && !ResponseBodyEmitter.class.isAssignableFrom(returnTypeClass)
+                && !StreamingResponseBody.class.isAssignableFrom(returnTypeClass);
     }
 
     @Override
