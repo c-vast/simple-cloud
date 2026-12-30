@@ -257,3 +257,11 @@ notice:
 
 短信推送需提供自定义 `com.vast.notice.push.NoticeSmsGateway` Bean（默认实现仅打印日志），并将 `notice.push.sms.enabled` 设为 `true`。
 
+### 注册成功通知
+
+`simple-user` 的添加用户（`/user/add`、`/user/save`）与注册（`/user/register`）在事务提交后发布用户创建事件，通过 Feign 异步调用 `simple-notice` 的 `POST /notice/sendRegistrationMessage`（仅允许携带 `X-Internal-Call` 的内部调用）推送注册成功消息：
+
+- 按「邮件优先、短信兜底」选择已启用且用户具备联系方式的渠道；邮件发送失败时自动回退短信。
+- 消息内容按请求语言国际化，不受公告订阅偏好过滤；渠道未启用或发送失败仅记录日志，不影响用户创建结果。
+- 开关配置为 `notice.registration.enabled`（默认 `true`），关闭后不发送注册通知；渠道启停与凭据复用上述 `notice.push.email.*` / `notice.push.sms.*` 与 `spring.mail.*` 配置。
+

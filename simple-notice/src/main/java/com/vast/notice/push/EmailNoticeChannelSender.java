@@ -43,7 +43,8 @@ public class EmailNoticeChannelSender implements NoticeChannelSender {
             message.setFrom(from);
         }
         message.setTo(context.getEmail());
-        message.setSubject("【通知公告】" + context.getTitle());
+        String prefix = context.getSubjectPrefix() == null ? "" : context.getSubjectPrefix();
+        message.setSubject(prefix + context.getTitle());
         message.setText(context.getContent() == null ? "" : context.getContent());
         javaMailSender.send(message);
     }

@@ -18,6 +18,7 @@ import com.vast.user.dto.NoticeUserDTO;
 import com.vast.user.dto.UserDTO;
 import com.vast.user.dto.UserDetailDTO;
 import com.vast.user.entity.UserDO;
+import com.vast.user.event.UserCreatedEvent;
 import com.vast.user.feign.OperationLogFeignClient;
 import com.vast.user.feign.SysDeptFeignClient;
 import com.vast.user.feign.SysRoleFeignClient;
@@ -25,16 +26,19 @@ import com.vast.user.mapper.UserMapper;
 import com.vast.user.service.UserService;
 import com.vast.user.vo.ChangePasswordVO;
 import com.vast.user.vo.DeptRoleAssignVO;
+import com.vast.user.vo.RegistrationMessageVO;
 import com.vast.user.vo.ResetPasswordVO;
 import com.vast.user.vo.UserAddVO;
-import com.vast.user.vo.UserRoleAssignVO;
 import com.vast.user.vo.UserExcelVO;
 import com.vast.user.vo.UserQueryVO;
+import com.vast.user.vo.UserRoleAssignVO;
 import com.vast.user.vo.UserUpdateVO;
 import com.vast.user.vo.UserVO;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
@@ -86,6 +90,9 @@ public class UserServiceImpl implements UserService {
     @Autowired
     private UserConverter userConverter;
 
+    @Autowired
+    private ApplicationEventPublisher applicationEventPublisher;
+
     /** 受保护账号（逗号分隔），禁止删除/禁用，默认保护内置超管账号 admin */
     @Value("${user.protected-usernames:admin}")
     private String protectedUsernames;
@@ -98,7 +105,7 @@ public class UserServiceImpl implements UserService {
     @Override
     public void register(UserVO userVO) {
         createUser(userVO);
-        //TODO 发送注册邮件
+        // 注册成功通知由 createUser 发布的用户创建事件在事务提交后异步推送
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -151,7 +158,18 @@ public class UserServiceImpl implements UserService {
         }
 
         refreshUserCache(userDO);
+        applicationEventPublisher.publishEvent(new UserCreatedEvent(buildRegistrationMessage(userDO), LocaleContextHolder.getLocale()));
         return userDO;
+    }
+
+    private RegistrationMessageVO buildRegistrationMessage(UserDO userDO) {
+        RegistrationMessageVO message = new RegistrationMessageVO();
+        message.setUserId(userDO.getId());
+        message.setUsername(userDO.getUsername());
+        message.setNickname(userDO.getNickname());
+        message.setEmail(userDO.getEmail());
+        message.setMobile(userDO.getMobile());
+        return message;
     }
 
     @Override

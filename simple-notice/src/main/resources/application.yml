@@ -98,6 +98,9 @@ notice:
   expire:
     # 每分钟将超过有效期的已发布公告标记为已过期
     cron: 0 */1 * * * ?
+  registration:
+    # 用户创建成功后是否推送注册成功邮件/短信（邮件优先，短信兜底）
+    enabled: true
   push:
     email:
       # 开启前需配置 spring.mail.host / port / username / password
