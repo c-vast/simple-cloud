@@ -77,6 +77,7 @@ CREATE TABLE IF NOT EXISTS t_notice_push_log (
     success TINYINT(1) NOT NULL DEFAULT 0 COMMENT '是否成功',
     error VARCHAR(512) COMMENT '失败原因',
     create_time DATETIME,
+    update_time DATETIME,
     KEY idx_push_log_announcement (announcement_id),
     KEY idx_push_log_user (user_id, create_time)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='公告推送尝试日志';
