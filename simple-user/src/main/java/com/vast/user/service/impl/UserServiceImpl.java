@@ -14,11 +14,13 @@ import com.vast.common.web.exception.BusinessException;
 import com.vast.common.web.result.Result;
 import com.vast.common.web.util.I18nUtils;
 import com.vast.user.converter.UserConverter;
+import com.vast.user.dto.FileInfoDTO;
 import com.vast.user.dto.NoticeUserDTO;
 import com.vast.user.dto.UserDTO;
 import com.vast.user.dto.UserDetailDTO;
 import com.vast.user.entity.UserDO;
 import com.vast.user.event.UserCreatedEvent;
+import com.vast.user.feign.FileFeignClient;
 import com.vast.user.feign.OperationLogFeignClient;
 import com.vast.user.feign.SysDeptFeignClient;
 import com.vast.user.feign.SysRoleFeignClient;
@@ -39,15 +41,19 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -71,6 +77,11 @@ public class UserServiceImpl implements UserService {
     private static final int MAX_PAGE_SIZE = 100;
     private static final String USERNAME_SEPARATOR = ",";
     private static final int IMPORT_PASSWORD_LENGTH = 12;
+    private static final String AVATAR_URL_PREFIX = "/api/users/user/avatar/";
+    private static final long DEFAULT_AVATAR_MAX_SIZE = 2L * 1024 * 1024;
+    private static final long BYTES_PER_MB = 1024L * 1024;
+    private static final Set<String> ALLOWED_AVATAR_CONTENT_TYPES = Collections.unmodifiableSet(new HashSet<>(
+            Arrays.asList("image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp")));
 
     @Autowired
     private UserMapper userMapper;
@@ -92,6 +103,13 @@ public class UserServiceImpl implements UserService {
 
     @Autowired
     private ApplicationEventPublisher applicationEventPublisher;
+
+    @Autowired
+    private FileFeignClient fileFeignClient;
+
+    /** 头像文件大小上限（字节），默认 2MB */
+    @Value("${user.avatar.max-size:2097152}")
+    private long avatarMaxSize = DEFAULT_AVATAR_MAX_SIZE;
 
     /** 受保护账号（逗号分隔），禁止删除/禁用，默认保护内置超管账号 admin */
     @Value("${user.protected-usernames:admin}")
@@ -190,7 +208,7 @@ public class UserServiceImpl implements UserService {
             throw new BusinessException(I18nUtils.msg("user.not.found"));
         }
         // 供 auth 登录校验密码，保留密文密码
-        return userConverter.toDTO(userDO);
+        return toDTOWithAvatarUrl(userDO);
     }
 
     @Override
@@ -209,14 +227,14 @@ public class UserServiceImpl implements UserService {
         Page<UserDO> result = userMapper.selectPage(pages, buildUserQueryWrapper(queryVO));
         Page<UserDetailDTO> dtoPage = new Page<>(result.getCurrent(), result.getSize(), result.getTotal());
         dtoPage.setRecords(result.getRecords().stream()
-                .map(userConverter::toDetailDTO)
+                .map(this::toDetailDTO)
                 .collect(Collectors.toList()));
         return dtoPage;
     }
 
     @Override
     public UserDetailDTO getUserDetail(Long id) {
-        return userConverter.toDetailDTO(userMapper.selectById(id));
+        return toDetailDTO(userMapper.selectById(id));
     }
 
     @Override
@@ -269,6 +287,8 @@ public class UserServiceImpl implements UserService {
         if (userUpdateVO.getEnable() == null) {
             userDO.setEnable(old.getEnable());
         }
+        // 头像通过专用上传接口维护，普通信息更新不覆盖已有头像
+        userDO.setAvatarFileId(old.getAvatarFileId());
         if (userMapper.updateById(userDO) != INSERT_SUCCESS) {
             throw new BusinessException(I18nUtils.msg("user.update.failed"));
         }
@@ -411,7 +431,7 @@ public class UserServiceImpl implements UserService {
         if (userDO == null) {
             return null;
         }
-        return userConverter.toPublicDTO(userDO);
+        return toPublicDTO(userDO);
     }
 
     @Override
@@ -422,7 +442,7 @@ public class UserServiceImpl implements UserService {
         List<UserDO> userDOList = userMapper.selectBatchIds(ids);
         List<UserDTO> result = new ArrayList<>(userDOList.size());
         for (UserDO userDO : userDOList) {
-            result.add(userConverter.toPublicDTO(userDO));
+            result.add(toPublicDTO(userDO));
         }
         return result;
     }
@@ -455,6 +475,140 @@ public class UserServiceImpl implements UserService {
             throw new BusinessException(I18nUtils.msg("user.operation.log.query.failed") + detail);
         }
         return result.getData();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public UserDetailDTO uploadAvatar(MultipartFile file) {
+        validateAvatarFile(file);
+        Long currentUserId = getCurrentUserId();
+        UserDO userDO = userMapper.selectById(currentUserId);
+        if (userDO == null) {
+            throw new BusinessException(I18nUtils.msg("user.not.exists"));
+        }
+
+        Object currentUserName = BaseContextHandler.get(BaseContextHandler.KEY_CURRENT_USER);
+        Result<FileInfoDTO> uploadResult = fileFeignClient.upload(file,
+                String.valueOf(currentUserId),
+                currentUserName == null ? null : currentUserName.toString());
+        FileInfoDTO uploaded = extractUploadedFile(uploadResult);
+
+        Long oldFileId = userDO.getAvatarFileId();
+        userDO.setAvatarFileId(uploaded.getId());
+        try {
+            if (userMapper.updateById(userDO) != INSERT_SUCCESS) {
+                throw new BusinessException(I18nUtils.msg("user.update.failed"));
+            }
+        } catch (RuntimeException e) {
+            // 头像入库失败时清理刚上传到 MinIO 的对象，避免产生孤儿文件
+            deleteAvatarFileQuietly(uploaded.getId());
+            throw e;
+        }
+        refreshUserCache(userDO);
+        if (oldFileId != null && !oldFileId.equals(uploaded.getId())) {
+            deleteAvatarFileQuietly(oldFileId);
+        }
+        return toDetailDTO(userDO);
+    }
+
+    @Override
+    public ResponseEntity<byte[]> getAvatar(Long userId) {
+        Long targetUserId = userId == null ? getCurrentUserId() : userId;
+        UserDO userDO = userMapper.selectById(targetUserId);
+        if (userDO == null) {
+            throw new BusinessException(I18nUtils.msg("user.not.exists"));
+        }
+        if (userDO.getAvatarFileId() == null) {
+            throw new BusinessException(ResultCode.RESOURCE_NOT_FOUND.getCode(),
+                    I18nUtils.msg("user.avatar.not.exists"));
+        }
+        ResponseEntity<byte[]> response = fileFeignClient.download(userDO.getAvatarFileId());
+        if (response == null || response.getBody() == null) {
+            throw new BusinessException(ResultCode.RESOURCE_NOT_FOUND.getCode(),
+                    I18nUtils.msg("user.avatar.not.exists"));
+        }
+        return response;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteAvatar() {
+        Long currentUserId = getCurrentUserId();
+        UserDO userDO = userMapper.selectById(currentUserId);
+        if (userDO == null) {
+            throw new BusinessException(I18nUtils.msg("user.not.exists"));
+        }
+        Long oldFileId = userDO.getAvatarFileId();
+        if (oldFileId == null) {
+            return;
+        }
+        userDO.setAvatarFileId(null);
+        if (userMapper.updateById(userDO) != INSERT_SUCCESS) {
+            throw new BusinessException(I18nUtils.msg("user.update.failed"));
+        }
+        refreshUserCache(userDO);
+        deleteAvatarFileQuietly(oldFileId);
+    }
+
+    private void validateAvatarFile(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException(I18nUtils.msg("user.avatar.file.empty"));
+        }
+        String contentType = file.getContentType();
+        String mimeType = contentType == null ? "" : contentType.toLowerCase(Locale.ROOT).split(";")[0].trim();
+        if (!ALLOWED_AVATAR_CONTENT_TYPES.contains(mimeType)) {
+            throw new IllegalArgumentException(I18nUtils.msg("user.avatar.file.type"));
+        }
+        if (file.getSize() > avatarMaxSize) {
+            throw new IllegalArgumentException(I18nUtils.msg("user.avatar.file.too.large",
+                    avatarMaxSize / BYTES_PER_MB));
+        }
+    }
+
+    private FileInfoDTO extractUploadedFile(Result<FileInfoDTO> uploadResult) {
+        if (uploadResult == null || !Boolean.TRUE.equals(uploadResult.getSuccess())
+                || uploadResult.getData() == null || uploadResult.getData().getId() == null) {
+            String detail = uploadResult == null || uploadResult.getMessage() == null
+                    ? "" : I18nUtils.msg("common.message.separator") + uploadResult.getMessage();
+            throw new BusinessException(I18nUtils.msg("user.avatar.upload.failed") + detail);
+        }
+        return uploadResult.getData();
+    }
+
+    private void deleteAvatarFileQuietly(Long fileId) {
+        try {
+            Result<Void> result = fileFeignClient.delete(fileId);
+            if (result == null || !Boolean.TRUE.equals(result.getSuccess())) {
+                log.warn("清理头像文件失败, fileId={}, result={}", fileId, result);
+            }
+        } catch (Exception e) {
+            log.warn("清理头像文件异常, fileId={}", fileId, e);
+        }
+    }
+
+    private UserDTO toDTOWithAvatarUrl(UserDO userDO) {
+        UserDTO dto = userConverter.toDTO(userDO);
+        dto.setAvatarUrl(buildAvatarUrl(userDO.getId(), dto.getAvatarFileId()));
+        return dto;
+    }
+
+    private UserDTO toPublicDTO(UserDO userDO) {
+        UserDTO dto = userConverter.toPublicDTO(userDO);
+        dto.setAvatarUrl(buildAvatarUrl(userDO.getId(), dto.getAvatarFileId()));
+        return dto;
+    }
+
+    private UserDetailDTO toDetailDTO(UserDO userDO) {
+        if (userDO == null) {
+            return null;
+        }
+        UserDetailDTO dto = userConverter.toDetailDTO(userDO);
+        dto.setAvatarUrl(buildAvatarUrl(userDO.getId(), dto.getAvatarFileId()));
+        return dto;
+    }
+
+    private String buildAvatarUrl(Long userId, Long avatarFileId) {
+        return avatarFileId == null ? null : AVATAR_URL_PREFIX + userId + "?fileId=" + avatarFileId;
     }
 
     private LambdaQueryWrapper<UserDO> buildUserQueryWrapper(UserQueryVO queryVO) {

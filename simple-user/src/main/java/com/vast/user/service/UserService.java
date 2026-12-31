@@ -15,6 +15,9 @@ import com.vast.user.vo.UserQueryVO;
 import com.vast.user.vo.UserUpdateVO;
 import com.vast.user.vo.UserVO;
 
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.multipart.MultipartFile;
+
 import java.util.List;
 
 /**
@@ -133,4 +136,19 @@ public interface UserService {
      * 按条件分页查询操作审计日志（转发至 simple-system 统一查询）。
      */
     Page<OperationLogRecord> listOperationLogs(OperationLogQueryVO queryVO);
+
+    /**
+     * 上传当前登录用户的头像（经 simple-file 内部接口保存图片，并清理旧头像）。
+     */
+    UserDetailDTO uploadAvatar(MultipartFile file);
+
+    /**
+     * 读取指定用户的头像文件内容。
+     */
+    ResponseEntity<byte[]> getAvatar(Long userId);
+
+    /**
+     * 删除当前登录用户的头像（清空关联并删除文件服务中的图片）。
+     */
+    void deleteAvatar();
 }

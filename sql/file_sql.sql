@@ -54,6 +54,7 @@ CREATE TABLE IF NOT EXISTS t_file_upload_part (
     file_size BIGINT NOT NULL COMMENT '分片大小（字节）',
     etag VARCHAR(128) COMMENT '分片对象 ETag',
     create_time DATETIME,
+    update_time DATETIME,
     UNIQUE KEY uk_upload_part (upload_id, part_number)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='断点续传已上传分片表';
 

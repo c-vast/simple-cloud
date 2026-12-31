@@ -301,7 +301,7 @@ docker run -d --name minio \
 ### 断点续传流程
 
 1. `POST /api/files/file/upload/init`：传入 `fileName`、`fileSize`、`contentType`，创建上传会话并返回 `uploadId`、`fileId`、`partSize`、`partCount` 与 `uploadedParts`；同一用户对同名同大小文件重新初始化时自动复用未过期会话。
-2. `POST /api/files/file/upload/part?uploadId=&partNumber=`：逐片上传（`partNumber` 从 1 开始，最后一片可为任意正大小），返回分片 ETag；重复上传同一分片幂等覆盖。
+2. `POST /api/files/file/upload/part?uploadId=&partNumber=`：逐片上传（`partNumber` 从 1 开始，最后一片可为任意正大小），返回分片 ETag；重复上传同一分片幂等覆盖。客户端必须严格按 `start = (partNumber - 1) * partSize`、`end = min(start + partSize, fileSize)` 切片后作为 `file` 提交，不可把剩余整个文件作为单个分片发送（服务端会校验分片字节数等于 `calcPartSize`，且请求受 `spring.servlet.multipart.max-file-size` 限制，超限返回 413）。
 3. 中断后调用 `GET /api/files/file/upload/status?uploadId=` 获取已上传分片序号，客户端仅补传缺失分片（服务端会校验 MinIO 中临时分片对象是否真实存在）。
 4. `POST /api/files/file/upload/complete?uploadId=`：校验全部分片齐全后调用 MinIO `composeObject` 合并为最终对象、写入 `t_file_info` 并清理临时分片。
 5. `POST /api/files/file/upload/abort?uploadId=`：取消上传并清理临时分片；定时任务按 `minio.cleanup-cron` 清理过期会话。
@@ -322,4 +322,22 @@ docker run -d --name minio \
 | `GET /presignUrl?fileId=` | 获取临时下载预签名 URL | `file:file:download` |
 | `GET /info/{fileId}`、`GET /list?keyword=&page=&size=` | 文件元数据与分页列表 | `file:file:list` |
 | `DELETE /delete?fileId=` | 删除 MinIO 对象与元数据 | `file:file:remove` |
+
+除上述面向前端的接口外，`simple-file` 还提供 `/file/internal/upload`、`/file/internal/download/{fileId}`、`/file/internal/delete` 供服务间 OpenFeign 调用：仅放行携带 `X-Internal-Call` 的内部请求（网关 `StripInternalCallHeaderFilter` 会剥离外部请求伪造的该头），并跳过操作审计。`simple-user` 的头像功能即通过 `FileFeignClient` 调用这组接口实现。
+
+## 用户头像
+
+用户头像图片存储在 `simple-file`（MinIO），`simple_user.t_user` 仅保存 `avatar_file_id`（关联 `simple_file.t_file_info.id`）。`sql/user_sql.sql` 已包含该字段及已初始化数据库可重复执行的迁移语句；用户列表、详情及内部 DTO 会返回 `avatarFileId` 与 `avatarUrl`（`/api/users/user/avatar/{userId}?fileId={avatarFileId}`，其中 `fileId` 用于浏览器缓存刷新）。
+
+上传流程：`simple-user` 校验图片 MIME（`png/jpeg/gif/webp/bmp`）与大小（默认 2MB，配置 `user.avatar.max-size`，同步调整 `spring.servlet.multipart.max-file-size`）→ 经 `FileFeignClient` 调用 `simple-file` 内部上传接口保存至 MinIO 并写入文件元数据 → 更新 `t_user.avatar_file_id` 与 Redis 用户缓存 → 清理旧头像文件（入库失败时清理新上传的孤儿文件）。普通用户信息修改不会覆盖已有头像。
+
+头像读取经 `simple-user` 转发文件服务字节内容，因此已登录用户无需 `file:file:download` 权限即可展示头像。
+
+### 头像接口（经网关 `/api/users/user/**` 访问）
+
+| 接口 | 说明 | 权限 |
+|---|---|---|
+| `POST /avatar`（multipart `file`） | 上传当前登录用户头像，返回含 `avatarFileId`/`avatarUrl` 的用户详情 | 登录后可用 |
+| `GET /avatar/{userId}` | 读取指定用户头像图片（原 MIME 类型） | 登录后可用 |
+| `DELETE /avatar` | 删除当前登录用户头像并清理文件服务对象 | 登录后可用 |
 

@@ -15,4 +15,7 @@ public class UserDTO extends BaseDTO<Long> {
     @Sensitive(type = SensitiveType.PHONE)
     private String mobile;
     private Long deptId;
+    private Long avatarFileId;
+    /** 头像访问路径：/api/users/user/avatar/{userId}?fileId={avatarFileId} */
+    private String avatarUrl;
 }

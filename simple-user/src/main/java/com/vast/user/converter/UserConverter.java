@@ -22,26 +22,31 @@ public interface UserConverter {
 
     @Mapping(target = "enable", ignore = true)
     @Mapping(target = "deptId", ignore = true)
+    @Mapping(target = "avatarFileId", ignore = true)
     @Mapping(target = "createTime", ignore = true)
     @Mapping(target = "updateTime", ignore = true)
     @Mapping(target = "deleted", ignore = true)
     UserDO toDO(UserVO vo);
 
     @Mapping(target = "enable", ignore = true)
+    @Mapping(target = "avatarFileId", ignore = true)
     @Mapping(target = "createTime", ignore = true)
     @Mapping(target = "updateTime", ignore = true)
     @Mapping(target = "deleted", ignore = true)
     UserDO toAddDO(UserAddVO vo);
 
-    /** 保留密文密码，供 auth 登录校验使用。 */
+    /** 保留密文密码，供 auth 登录校验使用。avatarUrl 由服务层按当前用户与文件ID拼装。 */
+    @Mapping(target = "avatarUrl", ignore = true)
     UserDTO toDTO(UserDO userDO);
 
     /** 对外输出时密码脱敏（置空）。 */
     @Mapping(target = "password", ignore = true)
+    @Mapping(target = "avatarUrl", ignore = true)
     UserDTO toPublicDTO(UserDO userDO);
 
     @Mapping(target = "username", ignore = true)
     @Mapping(target = "password", ignore = true)
+    @Mapping(target = "avatarFileId", ignore = true)
     @Mapping(target = "createTime", ignore = true)
     @Mapping(target = "updateTime", ignore = true)
     @Mapping(target = "deleted", ignore = true)
@@ -51,5 +56,6 @@ public interface UserConverter {
     @Mapping(target = "password", ignore = true)
     UserExcelVO toExcelVO(UserDO userDO);
 
+    @Mapping(target = "avatarUrl", ignore = true)
     UserDetailDTO toDetailDTO(UserDO userDO);
 }

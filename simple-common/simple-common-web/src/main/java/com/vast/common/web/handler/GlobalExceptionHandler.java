@@ -19,12 +19,14 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.yaml.snakeyaml.constructor.DuplicateKeyException;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.validation.ValidationException;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -82,6 +84,20 @@ public class GlobalExceptionHandler {
     public Result<?> handleHttpMediaTypeNotSupportedException(HttpMediaTypeNotSupportedException e, HttpServletRequest request) {
         log.warn("请求媒体类型不支持 uri={}, method={}, message={}", request.getRequestURI(), request.getMethod(), e.getMessage());
         return ResultWrapper.failure(ResultCode.PARAM_ERROR, I18nUtils.msg("common.media.type.not.supported"));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    @ResponseStatus(HttpStatus.PAYLOAD_TOO_LARGE)
+    public Result<?> handleMaxUploadSizeExceededException(MaxUploadSizeExceededException e,
+                                                          HttpServletRequest request) {
+        long maxBytes = e.getMaxUploadSize();
+        String maxSize = maxBytes > 0
+                ? String.format(Locale.ROOT, "%.1fMB", maxBytes / 1024.0 / 1024.0)
+                : "配置上限";
+        String message = "上传内容超过单次请求大小上限（" + maxSize + "），请按分片大小切片后上传";
+        log.warn("上传内容超过大小限制 uri={}, method={}, maxBytes={}, message={}",
+                request.getRequestURI(), request.getMethod(), maxBytes, e.getMessage());
+        return ResultWrapper.failure(ResultCode.PARAM_ERROR, message);
     }
 
     @ExceptionHandler(Exception.class)

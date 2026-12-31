@@ -7,6 +7,7 @@ import com.vast.common.annotation.valid.UpdateValid;
 import com.vast.common.web.audit.OperationLogQueryVO;
 import com.vast.common.web.audit.OperationLogRecord;
 import com.vast.common.web.annotation.DisableOperationLog;
+import com.vast.common.web.annotation.DisableRequestLog;
 import com.vast.common.web.annotation.OperationLog;
 import com.vast.common.web.annotation.RequirePermission;
 import com.vast.common.web.enums.ResultCode;
@@ -30,6 +31,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -234,6 +236,29 @@ public class UserController {
         EasyExcel.write(response.getOutputStream(), UserExcelVO.class)
                 .sheet(I18nUtils.msg("user.excel.sheet.name"))
                 .doWrite(users);
+    }
+
+    @Operation(summary = "上传当前登录用户头像（保存至 simple-file）")
+    @OperationLog(module = "用户管理", action = "上传头像")
+    @PostMapping("/avatar")
+    public Result<UserDetailDTO> uploadAvatar(@RequestParam("file") MultipartFile file) {
+        return ResultWrapper.success(userService.uploadAvatar(file));
+    }
+
+    @Operation(summary = "查询用户头像图片")
+    @DisableOperationLog
+    @DisableRequestLog
+    @GetMapping("/avatar/{userId}")
+    public ResponseEntity<byte[]> getAvatar(@PathVariable Long userId) {
+        return userService.getAvatar(userId);
+    }
+
+    @Operation(summary = "删除当前登录用户头像")
+    @OperationLog(module = "用户管理", action = "删除头像")
+    @DeleteMapping("/avatar")
+    public Result<Void> deleteAvatar() {
+        userService.deleteAvatar();
+        return ResultWrapper.success();
     }
 
     @Operation(summary = "清理指定部门的用户归属关联（内部服务调用）")

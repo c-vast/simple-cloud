@@ -16,6 +16,9 @@ public class UserDetailDTO extends BaseDTO<Long> {
     private String mobile;
     private Integer enable;
     private Long deptId;
+    private Long avatarFileId;
+    /** 头像访问路径：/api/users/user/avatar/{userId}?fileId={avatarFileId} */
+    private String avatarUrl;
     private Date createTime;
     private Date updateTime;
 }
