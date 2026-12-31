@@ -157,7 +157,8 @@ public class FileController {
     @RequirePermission("file:file:download")
     @GetMapping("/presignUrl")
     public Result<String> presignUrl(@RequestParam Long fileId) {
-        return ResultWrapper.success(fileService.getPresignedDownloadUrl(fileId));
+        String presignedUrl =fileService.getPresignedDownloadUrl(fileId);
+        return ResultWrapper.success("获取成功",presignedUrl);
     }
 
     @Operation(summary = "删除文件")
