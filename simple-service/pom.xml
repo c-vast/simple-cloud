@@ -8,13 +8,16 @@
     </parent>
 
     <artifactId>simple-service</artifactId>
-
+    <packaging>pom</packaging>
     <name>simple-service</name>
+    <description>业务服务聚合模块</description>
+
+    <modules>
+        <module>simple-file</module>
+        <module>simple-notice</module>
+    </modules>
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
-
-    <dependencies>
-    </dependencies>
 </project>

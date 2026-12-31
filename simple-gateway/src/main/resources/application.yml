@@ -64,6 +64,12 @@ spring:
             - Path=/api/notices/**
           filters:
             - StripPrefix=2
+        - id: simple-file
+          uri: lb://simple-file
+          predicates:
+            - Path=/api/files/**
+          filters:
+            - StripPrefix=2
 # Knife4j 网关聚合配置
 knife4j:
   enable: true

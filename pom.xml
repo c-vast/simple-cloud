@@ -13,7 +13,6 @@
         <module>simple-gateway</module>
         <module>simple-auth</module>
         <module>simple-system</module>
-        <module>simple-notice</module>
         <module>simple-service</module>
         <module>simple-user</module>
     </modules>
@@ -40,6 +39,8 @@
         <easyexcel.version>3.3.4</easyexcel.version>
         <!-- Elasticsearch 7.17.15：与 Spring Boot 2.7.18 / Spring Data Elasticsearch 4.4.18 匹配 -->
         <elasticsearch.version>7.17.15</elasticsearch.version>
+        <!-- MinIO Java SDK 8.5.13：支持 JDK 8，配套 MinIO Server RELEASE.2025-04-22T22-12-26Z -->
+        <minio.version>8.5.13</minio.version>
     </properties>
 
 <!--    <parent>-->
@@ -149,6 +150,13 @@
                 <groupId>org.elasticsearch.client</groupId>
                 <artifactId>elasticsearch-rest-high-level-client</artifactId>
                 <version>${elasticsearch.version}</version>
+            </dependency>
+
+            <!-- MinIO Java SDK（支持 JDK 8，服务端推荐 RELEASE.2025-04-22T22-12-26Z） -->
+            <dependency>
+                <groupId>io.minio</groupId>
+                <artifactId>minio</artifactId>
+                <version>${minio.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

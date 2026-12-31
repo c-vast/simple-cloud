@@ -56,7 +56,8 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
             "/api/users/v3/api-docs",
             "/api/auths/v3/api-docs",
             "/api/systems/v3/api-docs",
-            "/api/notices/v3/api-docs"
+            "/api/notices/v3/api-docs",
+            "/api/files/v3/api-docs"
     );
 
     public AuthGlobalFilter(JwtComponent jwtComponent, ObjectMapper objectMapper) {

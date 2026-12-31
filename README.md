@@ -34,6 +34,7 @@ Simple Cloud 是一个轻量级微服务脚手架，采用 Maven 多模块结构
 | Knife4j | OpenAPI3 接口文档与网关聚合 |
 | EasyExcel | Excel 导入导出 |
 | Elasticsearch | 系统操作审计日志全文检索（7.17.15） |
+| MinIO | 文件对象存储（服务端 RELEASE.2025-04-22T22-12-26Z，Java SDK 8.5.13） |
 | Logback | 应用日志输出与滚动归档 |
 | Hutool | 通用工具库 |
 
@@ -50,7 +51,8 @@ simple-cloud/
 ├── sql/                                       # 数据库初始化脚本
 │   ├── sys_sql.sql                            # simple_sys：菜单、角色、部门、字典、操作日志等
 │   ├── user_sql.sql                           # simple_user：用户相关表与初始化数据
-│   └── notice_sql.sql                         # simple_notice：通知公告表 + simple_sys 菜单权限
+│   ├── notice_sql.sql                         # simple_notice：通知公告表 + simple_sys 菜单权限
+│   └── file_sql.sql                           # simple_file：文件元数据与断点续传会话表 + simple_sys 菜单权限
 ├── simple-common/                             # 公共能力聚合模块（packaging=pom）
 │   ├── pom.xml
 │   ├── simple-common-base/                    # 基础模型：BaseDO、BaseLogicDO、BaseDTO、BaseVO
@@ -65,9 +67,11 @@ simple-cloud/
 ├── simple-gateway/                            # API 网关（8080）
 ├── simple-auth/                               # 认证服务（8081）
 ├── simple-system/                             # 系统服务（8091）
-├── simple-notice/                             # 通知公告服务（8092）
 ├── simple-user/                               # 用户服务（8101）
-└── simple-service/                            # 业务服务占位模块，供后续扩展
+└── simple-service/                            # 业务服务聚合模块（packaging=pom）
+    ├── pom.xml
+    ├── simple-notice/                         # 通知公告服务（8092）
+    └── simple-file/                           # 文件服务（8093，MinIO 上传下载与断点续传）
 ```
 
 ### 服务模块说明
@@ -77,11 +81,12 @@ simple-cloud/
 | `simple-gateway` | 8080 | 统一入口：路由转发、JWT 鉴权、权限过滤、国际化、跨域、统一异常处理、Knife4j 网关聚合 |
 | `simple-auth` | 8081 | 认证服务：登录、刷新 Token，通过 OpenFeign 调用 `simple-user` 校验用户 |
 | `simple-system` | 8091 | 系统服务：菜单、角色、部门、字典、操作日志与权限数据查询 |
-| `simple-notice` | 8092 | 通知公告服务：公告管理、即时推送、订阅偏好与失败重试 |
 | `simple-user` | 8101 | 用户服务：用户管理、密码管理、Excel 导入导出 |
-| `simple-service` | - | 预留的业务模块，当前仅包含 `pom.xml` |
+| `simple-service` | - | 业务服务聚合模块，当前包含 `simple-notice`、`simple-file` 子模块 |
+| `simple-notice` | 8092 | 通知公告服务：公告管理、即时推送、订阅偏好与失败重试（位于 `simple-service/simple-notice`） |
+| `simple-file` | 8093 | 文件服务：基于 MinIO 的文件上传、Range 下载与断点续传 |
 
-网关当前路由（均配置 `StripPrefix=2`）：`/api/users/**` → `simple-user`、`/api/auths/**` → `simple-auth`、`/api/systems/**` → `simple-system`、`/api/notices/**` → `simple-notice`。
+网关当前路由（均配置 `StripPrefix=2`）：`/api/users/**` → `simple-user`、`/api/auths/**` → `simple-auth`、`/api/systems/**` → `simple-system`、`/api/notices/**` → `simple-notice`、`/api/files/**` → `simple-file`。
 
 ### 业务服务内部包结构
 
@@ -177,7 +182,7 @@ bin/elasticsearch-plugin install https://github.com/medcl/elasticsearch-analysis
 
 ## 应用日志（Logback）
 
-统一日志配置放在 `simple-common/simple-common-util/src/main/resources/logback-spring.xml`，随公共模块打入 classpath，由 Spring Boot 自动加载，四个服务（`simple-gateway`、`simple-auth`、`simple-system`、`simple-user`）无需各自重复配置。根 `pom.xml` 显式引入 `spring-boot-starter-logging`，版本由 Spring Boot BOM 管理。
+统一日志配置放在 `simple-common/simple-common-util/src/main/resources/logback-spring.xml`，随公共模块打入 classpath，由 Spring Boot 自动加载，各业务服务（`simple-gateway`、`simple-auth`、`simple-system`、`simple-notice`、`simple-user`、`simple-file`）无需各自重复配置。根 `pom.xml` 显式引入 `spring-boot-starter-logging`，版本由 Spring Boot BOM 管理。
 
 ### 日志文件
 
@@ -202,7 +207,7 @@ java -jar simple-auth.jar --logging.file.path=/var/log/simple-cloud
 
 ## 通知公告服务（simple-notice）
 
-独立的通知公告微服务（端口 8092，代码位于 `simple-notice` 的 `com.vast.notice` 包下），使用独立数据库 `simple_notice`。初始化脚本为 `sql/notice_sql.sql`（创建 `simple_notice` 库及公告表、送达表、订阅偏好表、推送日志表，并在 `simple_sys` 中写入菜单权限 3301-3307）。服务通过 Feign 调用 `simple-user` 获取启用用户联系人、调用 `simple-system` 解析角色关联用户及上报审计日志。
+独立的通知公告微服务（端口 8092，代码位于 `simple-service/simple-notice` 的 `com.vast.notice` 包下），使用独立数据库 `simple_notice`。初始化脚本为 `sql/notice_sql.sql`（创建 `simple_notice` 库及公告表、送达表、订阅偏好表、推送日志表，并在 `simple_sys` 中写入菜单权限 3301-3307）。服务通过 Feign 调用 `simple-user` 获取启用用户联系人、调用 `simple-system` 解析角色关联用户及上报审计日志。
 
 ### 核心能力
 
@@ -232,7 +237,7 @@ java -jar simple-auth.jar --logging.file.path=/var/log/simple-cloud
 
 ### 邮件与短信配置
 
-邮件推送默认关闭；开启时在 `simple-notice/src/main/resources/application.yml` 配置：
+邮件推送默认关闭；开启时在 `simple-service/simple-notice/src/main/resources/application.yml` 配置：
 
 ```yaml
 spring:
@@ -264,4 +269,57 @@ notice:
 - 按「邮件优先、短信兜底」选择已启用且用户具备联系方式的渠道；邮件发送失败时自动回退短信。
 - 消息内容按请求语言国际化，不受公告订阅偏好过滤；渠道未启用或发送失败仅记录日志，不影响用户创建结果。
 - 开关配置为 `notice.registration.enabled`（默认 `true`），关闭后不发送注册通知；渠道启停与凭据复用上述 `notice.push.email.*` / `notice.push.sms.*` 与 `spring.mail.*` 配置。
+
+## 文件服务（simple-file）
+
+位于 `simple-service/simple-file`（端口 8093，包名 `com.vast.file`），使用独立数据库 `simple_file`。初始化脚本为 `sql/file_sql.sql`（创建 `simple_file` 库及文件元数据表、断点续传会话表、已上传分片表，并在 `simple_sys` 中写入菜单权限 3401-3404）。
+
+### MinIO 版本
+
+| 组件 | 版本 | 说明 |
+|---|---|---|
+| MinIO Server | **RELEASE.2025-04-22T22-12-26Z** | 推荐固定镜像标签，含 Web 控制台（9001）与 S3 API（9000） |
+| `io.minio:minio` Java SDK | **8.5.13** | MinIO 官方最后一个 Java 8 兼容稳定版，由根 `pom.xml` 的 `minio.version` 统一管理 |
+| JDK | 8 | 与 SDK 8.5.13 最低要求一致 |
+
+> MinIO Java SDK 8.5.13 未暴露 S3 Multipart Upload 的 `initiateMultipartUpload` / `uploadPart` 接口，因此断点续传采用「分片上传为独立临时对象 + `composeObject` 服务端合并」方案（底层为 S3 multipart copy）。`composeObject` 要求除最后一片外每片至少 5MB，故 `minio.part-size` 默认 10MB 且校验不得小于 5MB，最多 10000 片。
+
+启动 MinIO（本地开发）：
+
+```bash
+docker run -d --name minio \
+  -p 9000:9000 -p 9001:9001 \
+  -v ./minio/data:/data \
+  -e MINIO_ROOT_USER=minioadmin \
+  -e MINIO_ROOT_PASSWORD=minioadmin \
+  minio/minio:RELEASE.2025-04-22T22-12-26Z \
+  server /data --console-address ":9001"
+```
+
+配置位于 `simple-service/simple-file/src/main/resources/application.yml` 的 `minio.*` 节点：`endpoint`、`access-key`、`secret-key`、`bucket`（默认 `simple-file`，启动时自动创建）、`part-size`（默认 10MB）、`max-file-size`（默认 10GB）、`session-expire-hours`（默认 24 小时）、`cleanup-cron`。修改 `part-size` 时同步调大 `spring.servlet.multipart.max-file-size`。
+
+### 断点续传流程
+
+1. `POST /api/files/file/upload/init`：传入 `fileName`、`fileSize`、`contentType`，创建上传会话并返回 `uploadId`、`fileId`、`partSize`、`partCount` 与 `uploadedParts`；同一用户对同名同大小文件重新初始化时自动复用未过期会话。
+2. `POST /api/files/file/upload/part?uploadId=&partNumber=`：逐片上传（`partNumber` 从 1 开始，最后一片可为任意正大小），返回分片 ETag；重复上传同一分片幂等覆盖。
+3. 中断后调用 `GET /api/files/file/upload/status?uploadId=` 获取已上传分片序号，客户端仅补传缺失分片（服务端会校验 MinIO 中临时分片对象是否真实存在）。
+4. `POST /api/files/file/upload/complete?uploadId=`：校验全部分片齐全后调用 MinIO `composeObject` 合并为最终对象、写入 `t_file_info` 并清理临时分片。
+5. `POST /api/files/file/upload/abort?uploadId=`：取消上传并清理临时分片；定时任务按 `minio.cleanup-cron` 清理过期会话。
+
+下载 `GET /api/files/file/download/{fileId}` 支持 HTTP `Range` 头（如 `bytes=1024-`、`bytes=-500`），返回 `206 Partial Content` 与 `Content-Range`；区间非法返回 `416 Range Not Satisfiable`。
+
+### 主要接口（经网关 `/api/files/file/**` 访问）
+
+| 接口 | 说明 | 权限 |
+|---|---|---|
+| `POST /upload` | 小文件单次直传（multipart `file`） | `file:file:upload` |
+| `POST /upload/init` | 初始化/复用断点续传会话 | `file:file:upload` |
+| `POST /upload/part` | 上传单个分片（multipart `file`） | `file:file:upload` |
+| `GET /upload/status?uploadId=` | 查询续传进度与已上传分片 | `file:file:upload` |
+| `POST /upload/complete?uploadId=` | 合并分片并完成上传 | `file:file:upload` |
+| `POST /upload/abort?uploadId=` | 取消上传并清理临时分片 | `file:file:upload` |
+| `GET /download/{fileId}` | 下载文件，支持 `Range` 断点下载 | `file:file:download` |
+| `GET /presignUrl?fileId=` | 获取临时下载预签名 URL | `file:file:download` |
+| `GET /info/{fileId}`、`GET /list?keyword=&page=&size=` | 文件元数据与分页列表 | `file:file:list` |
+| `DELETE /delete?fileId=` | 删除 MinIO 对象与元数据 | `file:file:remove` |
 

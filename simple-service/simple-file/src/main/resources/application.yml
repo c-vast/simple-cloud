@@ -1,0 +1,93 @@
+server:
+  port: 8093
+  tomcat:
+    max-swallow-size: -1
+
+spring:
+  messages:
+    basename: i18n/messages
+    encoding: UTF-8
+    cache-duration: 1h
+    fallback-to-system-locale: false
+  application:
+    name: simple-file
+  profiles:
+    active: dev
+  cloud:
+    sentinel:
+      transport:
+        dashboard: localhost:8888
+        port: 8719
+      eager: true
+    circuitbreaker:
+      sentinel:
+        enabled: true
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+      config:
+        server-addr: 127.0.0.1:8848
+        file-extension: yml
+        shared-configs:
+          - application-${spring.profiles.active}.${spring.cloud.nacos.config.file-extension}
+  datasource:
+    type: com.alibaba.druid.pool.DruidDataSource
+    url: jdbc:mysql://127.0.0.1:3306/simple_file?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=UTC
+    username: root
+    password: root
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    druid:
+      initial-size: 5
+      min-idle: 5
+      max-active: 20
+      max-wait: 60000
+      time-between-eviction-runs-millis: 60000
+      min-evictable-idle-time-millis: 300000
+      validation-query: SELECT 1
+      test-while-idle: true
+      test-on-borrow: false
+      test-on-return: false
+  servlet:
+    multipart:
+      enabled: true
+      # 需大于 minio.part-size，修改为更大分片时请同步调整
+      max-file-size: 32MB
+      max-request-size: 32MB
+
+mybatis-plus:
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      logic-delete-field: deleted
+
+springdoc:
+  api-docs:
+    enabled: true
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+knife4j:
+  enable: true
+  setting:
+    language: zh_cn
+
+# MinIO 对象存储配置（服务端版本 RELEASE.2025-04-22T22-12-26Z，Java SDK 8.5.13）
+minio:
+  endpoint: http://127.0.0.1:9000
+  access-key: minioadmin
+  secret-key: minioadmin
+  bucket: simple-file
+  # 断点续传分片大小，单位字节，默认 10MB（除最后一片外不得小于 5MB）
+  part-size: 10485760
+  # 单文件大小上限，单位字节，默认 10GB
+  max-file-size: 10737418240
+  # 上传会话有效期，单位小时，超时后由定时任务清理
+  session-expire-hours: 24
+  # 临时分片对象过期清理周期（分钟）
+  cleanup-cron: 0 */10 * * * ?
+
+logging:
+  file:
+    path: logs
