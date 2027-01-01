@@ -4,6 +4,7 @@ import com.vast.common.annotation.valid.InsertValid;
 import com.vast.common.annotation.valid.UpdateValid;
 import com.vast.common.web.annotation.DisableOperationLog;
 import com.vast.common.web.annotation.OperationLog;
+import com.vast.common.web.annotation.RequirePermission;
 import com.vast.common.web.result.Result;
 import com.vast.common.web.result.ResultWrapper;
 import com.vast.system.dto.SysRoleDTO;
@@ -30,6 +31,7 @@ public class SysRoleController {
     private SysRoleService roleService;
 
     @Operation(summary = "新增角色")
+    @RequirePermission("system:role:save")
     @OperationLog(module = "角色管理", action = "新增角色")
     @PostMapping("/save")
     public Result<Void> save(@RequestBody @Validated(InsertValid.class) SysRoleVO roleVO) {
@@ -38,6 +40,7 @@ public class SysRoleController {
     }
 
     @Operation(summary = "更新角色")
+    @RequirePermission("system:role:update")
     @OperationLog(module = "角色管理", action = "更新角色")
     @PostMapping("/update")
     public Result<Void> update(@RequestBody @Validated(UpdateValid.class) SysRoleVO roleVO) {
@@ -46,6 +49,7 @@ public class SysRoleController {
     }
 
     @Operation(summary = "删除角色")
+    @RequirePermission("system:role:remove")
     @OperationLog(module = "角色管理", action = "删除角色")
     @DeleteMapping("/remove")
     public Result<Void> remove(@RequestParam Long id) {
@@ -54,24 +58,28 @@ public class SysRoleController {
     }
 
     @Operation(summary = "查询角色")
+    @RequirePermission("system:role:list")
     @GetMapping("/getById")
     public SysRoleDTO getById(@RequestParam Long id) {
         return roleService.getById(id);
     }
 
     @Operation(summary = "查询全部角色")
+    @RequirePermission({"system:role:list", "system:user:list"})
     @GetMapping("/listAll")
     public List<SysRoleDTO> listAll() {
         return roleService.listAll();
     }
 
     @Operation(summary = "查询用户已分配的角色")
+    @RequirePermission({"system:role:list", "system:user:list"})
     @GetMapping("/listRolesByUserId")
     public List<SysRoleDTO> listRolesByUserId(@RequestParam Long userId) {
         return roleService.listRolesByUserId(userId);
     }
 
     @Operation(summary = "查询角色已分配的用户")
+    @RequirePermission("system:role:list")
     @GetMapping("/listUsersByRoleId")
     public List<UserDTO> listUsersByRoleId(@RequestParam Long roleId) {
         return roleService.listUsersByRoleId(roleId);
@@ -85,6 +93,7 @@ public class SysRoleController {
     }
 
     @Operation(summary = "给用户分配角色")
+    @RequirePermission({"system:role:update", "system:role:assignUsers"})
     @OperationLog(module = "角色管理", action = "给用户分配角色")
     @PostMapping("/assignUsers")
     public Result<Void> assignUsers(@RequestBody RoleAssignVO assignVO) {
@@ -101,6 +110,7 @@ public class SysRoleController {
     }
 
     @Operation(summary = "给角色分配菜单/按钮")
+    @RequirePermission({"system:role:update", "system:role:assignMenus"})
     @OperationLog(module = "角色管理", action = "给角色分配菜单/按钮")
     @PostMapping("/assignMenus")
     public Result<Void> assignMenus(@RequestBody RoleAssignVO assignVO) {
@@ -109,12 +119,14 @@ public class SysRoleController {
     }
 
     @Operation(summary = "查询角色已分配的菜单ID")
+    @RequirePermission({"system:role:list", "system:menu:list"})
     @GetMapping("/listMenuIdsByRoleId")
     public List<Long> listMenuIdsByRoleId(@RequestParam Long roleId) {
         return roleService.listMenuIdsByRoleId(roleId);
     }
 
     @Operation(summary = "给角色分配数据权限部门")
+    @RequirePermission({"system:role:update", "system:role:assignDepts"})
     @OperationLog(module = "角色管理", action = "给角色分配数据权限部门")
     @PostMapping("/assignDepts")
     public Result<Void> assignDepts(@RequestBody RoleAssignVO assignVO) {
@@ -123,6 +135,7 @@ public class SysRoleController {
     }
 
     @Operation(summary = "查询角色已分配的部门ID")
+    @RequirePermission({"system:role:list", "system:dept:list"})
     @GetMapping("/listDeptIdsByRoleId")
     public List<Long> listDeptIdsByRoleId(@RequestParam Long roleId) {
         return roleService.listDeptIdsByRoleId(roleId);

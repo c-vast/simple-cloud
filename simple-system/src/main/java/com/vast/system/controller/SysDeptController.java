@@ -4,6 +4,7 @@ import com.vast.common.annotation.valid.InsertValid;
 import com.vast.common.annotation.valid.UpdateValid;
 import com.vast.common.web.annotation.DisableOperationLog;
 import com.vast.common.web.annotation.OperationLog;
+import com.vast.common.web.annotation.RequirePermission;
 import com.vast.common.web.result.Result;
 import com.vast.common.web.result.ResultWrapper;
 import com.vast.system.dto.SysDeptDTO;
@@ -26,6 +27,7 @@ public class SysDeptController {
     private SysDeptService deptService;
 
     @Operation(summary = "新增部门")
+    @RequirePermission("system:dept:save")
     @OperationLog(module = "部门管理", action = "新增部门")
     @PostMapping("/save")
     public Result<Void> save(@RequestBody @Validated(InsertValid.class) SysDeptVO deptVO) {
@@ -34,6 +36,7 @@ public class SysDeptController {
     }
 
     @Operation(summary = "更新部门")
+    @RequirePermission("system:dept:update")
     @OperationLog(module = "部门管理", action = "更新部门")
     @PostMapping("/update")
     public Result<Void> update(@RequestBody @Validated(UpdateValid.class) SysDeptVO deptVO) {
@@ -42,6 +45,7 @@ public class SysDeptController {
     }
 
     @Operation(summary = "删除部门")
+    @RequirePermission("system:dept:remove")
     @OperationLog(module = "部门管理", action = "删除部门")
     @DeleteMapping("/remove")
     public Result<Void> remove(@RequestParam Long id) {
@@ -50,12 +54,14 @@ public class SysDeptController {
     }
 
     @Operation(summary = "查询部门")
+    @RequirePermission("system:dept:list")
     @GetMapping("/getById")
     public SysDeptDTO getById(@RequestParam Long id) {
         return deptService.getById(id);
     }
 
     @Operation(summary = "查询部门树")
+    @RequirePermission({"system:dept:list", "system:user:list"})
     @GetMapping("/listTree")
     public List<SysDeptDTO> listTree() {
         return deptService.listTree();

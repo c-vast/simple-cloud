@@ -156,3 +156,42 @@ FROM t_sys_role r
 CROSS JOIN t_sys_menu m
 WHERE r.role_code = 'ADMIN'
   AND m.id IN (3201, 3202);
+
+-- ============================================
+-- 角色管理：菜单/按钮权限 + 超管授权
+-- 权限标识与 SysRoleController 的 @RequirePermission 一一对应
+-- ============================================
+INSERT IGNORE INTO t_sys_menu (id, type, parent_id, name, path, component, permission, icon, sort_no, hidden, status, create_time, update_time) VALUES
+(3501, 2, 0,    '角色管理', '/system/role', 'system/role/index', 'system:role:list',        'shield',          20, 0, 1, NOW(), NOW()),
+(3502, 3, 3501, '角色新增', '',             '',                  'system:role:save',        '',                 1, 1, 1, NOW(), NOW()),
+(3503, 3, 3501, '角色编辑', '',             '',                  'system:role:update',      '',                 2, 1, 1, NOW(), NOW()),
+(3504, 3, 3501, '角色删除', '',             '',                  'system:role:remove',      '',                 3, 1, 1, NOW(), NOW()),
+(3505, 3, 3501, '分配用户', '',             '',                  'system:role:assignUsers', '',                 4, 1, 1, NOW(), NOW()),
+(3506, 3, 3501, '分配菜单', '',             '',                  'system:role:assignMenus', '',                 5, 1, 1, NOW(), NOW()),
+(3507, 3, 3501, '分配数据权限部门', '',     '',                  'system:role:assignDepts', '',                 6, 1, 1, NOW(), NOW());
+
+-- 部门管理：菜单/按钮权限 + 超管授权
+-- 权限标识与 SysDeptController 的 @RequirePermission 一一对应
+INSERT IGNORE INTO t_sys_menu (id, type, parent_id, name, path, component, permission, icon, sort_no, hidden, status, create_time, update_time) VALUES
+(3601, 2, 0,    '部门管理', '/system/dept', 'system/dept/index', 'system:dept:list',   'office-building', 21, 0, 1, NOW(), NOW()),
+(3602, 3, 3601, '部门新增', '',             '',                  'system:dept:save',   '',                 1, 1, 1, NOW(), NOW()),
+(3603, 3, 3601, '部门编辑', '',             '',                  'system:dept:update', '',                 2, 1, 1, NOW(), NOW()),
+(3604, 3, 3601, '部门删除', '',             '',                  'system:dept:remove', '',                 3, 1, 1, NOW(), NOW());
+
+-- 菜单管理：菜单/按钮权限 + 超管授权
+-- 权限标识与 SysMenuController 的 @RequirePermission 一一对应
+INSERT IGNORE INTO t_sys_menu (id, type, parent_id, name, path, component, permission, icon, sort_no, hidden, status, create_time, update_time) VALUES
+(3701, 2, 0,    '菜单管理', '/system/menu', 'system/menu/index', 'system:menu:list',   'menu', 22, 0, 1, NOW(), NOW()),
+(3702, 3, 3701, '菜单新增', '',             '',                  'system:menu:save',   '',      1, 1, 1, NOW(), NOW()),
+(3703, 3, 3701, '菜单编辑', '',             '',                  'system:menu:update', '',      2, 1, 1, NOW(), NOW()),
+(3704, 3, 3701, '菜单删除', '',             '',                  'system:menu:remove', '',      3, 1, 1, NOW(), NOW());
+
+-- 给超管角色分配角色/部门/菜单管理菜单及按钮（幂等，按 role_code 关联）
+INSERT IGNORE INTO t_sys_role_menu (id, role_id, menu_id, create_time, update_time)
+SELECT 500000 + m.id, r.id, m.id, NOW(), NOW()
+FROM t_sys_role r
+CROSS JOIN t_sys_menu m
+WHERE r.role_code = 'ADMIN'
+  AND (m.id BETWEEN 3501 AND 3507
+    OR m.id BETWEEN 3601 AND 3604
+    OR m.id BETWEEN 3701 AND 3704);
